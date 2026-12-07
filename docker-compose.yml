@@ -17,9 +17,12 @@ services:
 
   backend:
     build: ./backend
+    # Secrets such as GEMINI_API_KEY go in backend/.env (copy backend/.env.example).
+    env_file:
+      - path: ./backend/.env
+        required: false
     environment:
       DATABASE_URL: postgresql+psycopg://poultry:poultry@db:5432/poultry
-      JWT_SECRET: dev-only-secret-change-me-in-production-0001
       SEED_DEV_DATA: "1"
       PHOTO_DIR: /data/photos
     volumes:

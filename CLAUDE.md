@@ -6,30 +6,34 @@ chicken houses is weak or absent, so data entry MUST work offline.
 
 ## Users and roles
 - Owner: full access (users, houses, flocks, schedules, sales, dashboard, reports, AI).
-- Farm Worker: daily data entry only, on a low-cost Android phone, often offline.
+- Owner registers the farm (UC1) and creates workers' accounts; workers never self-register.
+- Farm Worker: daily flock and symptom data, notebook photos, voice notes and biosecurity
+  activities, on a low-cost Android phone, often offline.
 - Veterinarian: NOT a system user. Domain expert only. Receives health observations from
   the owner as a PDF (WhatsApp or email).
 
-## Added use cases (see docs/decisions/0002-photos-and-health-observations.md)
-- UC13 Capture Egg Tray Photo (Farm Worker): eggs are already sorted at the farm. The
-  worker photographs the remainder tray of good eggs and the cracked and dirty trays.
-  Iteration 2: photos are captured offline, synced and stored with the counts the worker
-  entered (training labels). Iteration 3: an on-device model suggests the counts; the
-  worker always confirms or corrects them.
-- UC14 Record Health Observation with Photo (Farm Worker): symptoms checklist, notes,
-  estimated affected birds and 1-3 photos, offline. The owner sees it (status New ->
-  Seen -> Forwarded -> Closed), shares it with the veterinarian as a PDF via WhatsApp or
-  email, and records the vet's advice. Owner alert: a "Baru" badge in the app; push
-  notifications come later.
-- Daily records have a separate "dirty eggs" count (eggs_dirty) next to good, cracked
-  and rejected.
+## Use cases (interim presentation, ADR 0004, full detail in docs/prd.md)
+Member A (data & detection): UC1 Register Account, UC3 Manage Farm, UC4 Manage Daily Flock
+& Symptom Data, UC5 Digitise Notebook Photo (Gemini), UC7 Create Detection Model (AI),
+UC8 Detect Production Anomaly (AI), UC14 Manage Feed Stock & Batches in a Farm.
+Member B (health & follow-up): UC2 Login, UC6 Record Voice Notes (Gemini), UC9 Rank
+Probable Diseases (AI), UC10 Manage Health Alerts & Follow-up, UC11 Ask Farm Assistant
+(Gemini), UC12 View Dashboard, UC13 Record Flock Biosecurity Activity.
+External: Weather API (day's weather, when online).
+- Offline: UC2 (after first login), UC4, UC8, UC9, UC13, and capture for UC5/UC6.
+- Gemini (internet only, backend only): UC5, UC6, UC11.
+- Our own AI, runs offline: UC7 trains on the server and exports a small JSON model;
+  UC8 and UC9 run on the phone and on the server.
+- Earlier work maps as: health observations -> UC4 symptoms + UC10; treatments and
+  withdrawal -> UC10; vaccinations -> UC13; feed purchases -> UC14 batches; egg tray photos
+  -> optional UC4 attachment; egg stock and sales kept outside the 14 use cases.
 
-## Iteration 2 farm modules (see docs/decisions/0003-iteration-2-farm-modules.md)
-- Egg sales in kg and price per kg, per grade (good, cracked, dirty); rejected eggs are
-  never sold. Eggs from a house in a withdrawal period are withheld and cannot be sold.
-- One feed stock: purchases in, daily feed out, low-stock warning under 7 days.
-- Vaccinations scheduled by the owner, confirmed by the worker offline. Treatments are
-  recorded by the owner; sellable again from end date + withdrawal days + 1.
+## Decisions kept from earlier iterations
+- Eggs are sorted at the farm; daily records have good, cracked, dirty and rejected eggs.
+- Egg sales in kg and price per kg; eggs from a house in a withdrawal period are withheld
+  and cannot be sold (ADR 0003).
+- One feed stock per farm, low-stock warning under 7 days; becomes batches in UC14.
+- Health reports go to the veterinarian as a PDF via WhatsApp or email (ADR 0002).
 
 ## Tech stack (do not change without asking)
 - Frontend: React + TypeScript + Vite, installable PWA (vite-plugin-pwa / Workbox),
@@ -37,6 +41,8 @@ chicken houses is weak or absent, so data entry MUST work offline.
 - Backend: Python, FastAPI, SQLAlchemy 2.x + Alembic, Pydantic v2, JWT auth,
   passwords hashed with bcrypt or argon2.
 - Database: PostgreSQL. Docker Compose for local development.
+- Gemini API via the `google-genai` Python SDK (backend only); model from GEMINI_MODEL.
+- Weather: Open-Meteo by default (no key). ML for UC7: pandas + scikit-learn in backend/ml.
 - Tests: Pytest (backend), Vitest + React Testing Library (frontend),
   Playwright (end-to-end, including offline mode).
 - Use current stable versions. Check official docs before using an API you are unsure about.
@@ -66,8 +72,14 @@ chicken houses is weak or absent, so data entry MUST work offline.
   day) are resolved first by the worker on their own phone. Only conflicts still open
   after the edit window (today/yesterday) go to the owner. The losing copy is always kept.
   See docs/decisions/0001-sync-conflict-resolution.md.
-- AI features must never present a disease diagnosis. Health concerns are referred
-  to the veterinarian.
+- Every table with farm data has `farm_id`; every endpoint checks role AND farm.
+- Gemini and weather keys live only in backend environment variables, never in the
+  frontend or in git. Gemini is used only for UC5, UC6 and UC11, and only when online.
+- AI safety (ADR 0004): UC9 ranks possible causes to discuss with the veterinarian; it is
+  never called a diagnosis, never gives treatment or dosage, always shows "Ini bukan
+  diagnosis. Hubungi dokter hewan.", and uses a vet-approved knowledge base. UC11 never
+  diagnoses and refers health questions to the veterinarian. Values extracted by Gemini
+  (UC5, UC6) are never saved without the worker's confirmation.
 - Keep it simple: this is a 2-person student project. Prefer clear code over clever code.
 - Before large changes: show a short plan and wait for approval.
 - After each task: run the tests and report what passed, what failed and what is untested.

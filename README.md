@@ -38,6 +38,15 @@ Reports: [`docs/iteration-1-report.md`](docs/iteration-1-report.md),
 [`docs/iteration-2-part-1-report.md`](docs/iteration-2-part-1-report.md) and
 [`docs/iteration-2-report.md`](docs/iteration-2-report.md).
 
+## Current scope (14 use cases)
+
+The interim presentation defines 14 use cases (UC1–UC14). What is built and what is
+still missing is in [`docs/prd.md`](docs/prd.md); decisions in
+[`docs/decisions/0004-fourteen-use-cases.md`](docs/decisions/0004-fourteen-use-cases.md).
+Steps that need a person (API keys, `.env`, veterinarian review, HTTPS) are in
+[`docs/setup-manual.md`](docs/setup-manual.md); prompts for building the remaining phases
+with Google Antigravity are in [`docs/antigravity-prompts.md`](docs/antigravity-prompts.md).
+
 ## Tech stack
 
 | Part | Technology |
@@ -54,6 +63,9 @@ Requirements: Docker with the Compose plugin.
 ```bash
 docker compose up --build
 ```
+
+Before the first run, copy `backend/.env.example` to `backend/.env` (keys and secrets go
+there; it is not committed). The app also runs without it, with development defaults.
 
 | What | URL |
 |---|---|
