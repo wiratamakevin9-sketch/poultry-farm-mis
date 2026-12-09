@@ -1,5 +1,5 @@
 import { ApiError, api } from '../api/client'
-import type { House } from '../api/types'
+import type { DailyWeather, FeedBatch, House } from '../api/types'
 import {
   getMeta,
   setMeta,
@@ -33,6 +33,8 @@ interface PullResponse {
   observations: ServerObservation[]
   vaccinations: Omit<LocalVaccination, 'confirm_status' | 'confirmed_at' | 'confirm_note'>[]
   treatments_today: TodayTreatment[]
+  feed_batches?: FeedBatch[]
+  weather?: DailyWeather[]
 }
 
 /** Medicine being given today; shown in the worker's "Hari ini" panel. */
@@ -66,6 +68,7 @@ function toPayload(record: LocalRecord) {
     eggs_rejected: record.eggs_rejected,
     eggs_dirty: record.eggs_dirty ?? 0, // records saved before this field existed
     feed_kg: record.feed_kg,
+    feed_batch_id: record.feed_batch_id ?? null,
     water_liters: record.water_liters,
     dead: record.dead,
     culled: record.culled,
@@ -144,6 +147,7 @@ async function mergeRecords(db: FarmDb, serverRecords: ServerRecord[]): Promise<
       eggs_rejected: server.eggs_rejected,
       eggs_dirty: server.eggs_dirty ?? 0,
       feed_kg: Number(server.feed_kg),
+      feed_batch_id: server.feed_batch_id ?? null,
       water_liters: server.water_liters === null ? null : Number(server.water_liters),
       dead: server.dead,
       culled: server.culled,
@@ -286,6 +290,8 @@ export async function pull(db: FarmDb): Promise<void> {
       await setMeta(db, 'server_today', page.server_today)
       await setMeta(db, 'eggs_per_tray', page.eggs_per_tray)
       await setMeta(db, 'treatments_today', page.treatments_today ?? [])
+      await setMeta(db, 'feed_batches', page.feed_batches ?? [])
+      await setMeta(db, 'weather', page.weather ?? [])
     })
     cursor = page.cursor
     if (!page.has_more) break

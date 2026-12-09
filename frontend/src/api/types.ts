@@ -51,6 +51,7 @@ export interface OwnerRecord {
   eggs_rejected: number
   eggs_dirty: number
   feed_kg: string // decimal as text
+  feed_batch_id?: string | null
   water_liters: string | null
   dead: number
   culled: number
@@ -63,6 +64,29 @@ export interface OwnerRecord {
   hdp: number
   feed_per_bird_g: number
   photo_count: number
+  weather?: DailyWeather | null
+}
+
+export interface DailyWeather {
+  weather_date: string
+  temp_max_c: number | null
+  temp_min_c: number | null
+  humidity_pct: number | null
+  rain_mm: number | null
+}
+
+export interface FeedBatch {
+  id: string
+  feed_type: string
+  supplier: string
+  batch_code: string
+  received_date: string
+  quantity_kg: string
+  used_kg: string
+  remaining_kg: string
+  price_total: string | null
+  expiry_date: string | null
+  notes: string
 }
 
 export interface ServerPhoto {

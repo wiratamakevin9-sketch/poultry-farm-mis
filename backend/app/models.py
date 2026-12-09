@@ -217,6 +217,9 @@ class DailyRecord(Base):
     eggs_rejected: Mapped[int] = mapped_column(Integer)
     eggs_dirty: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     feed_kg: Mapped[Decimal] = mapped_column(Numeric(8, 2))
+    feed_batch_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("feed_batches.id"), nullable=True
+    )
     water_liters: Mapped[Decimal | None] = mapped_column(Numeric(8, 1))
     dead: Mapped[int] = mapped_column(Integer)
     culled: Mapped[int] = mapped_column(Integer)
@@ -402,6 +405,9 @@ class StockAdjustment(Base):
     farm_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("farms.id"), index=True)
     adjust_date: Mapped[date] = mapped_column(Date)
     item: Mapped[StockItem] = mapped_column(_enum(StockItem, "stock_item"))
+    feed_batch_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("feed_batches.id"), nullable=True
+    )
     # Eggs for egg items, kg for feed. Positive adds to the stock.
     delta: Mapped[Decimal] = mapped_column(Numeric(12, 2))
     counted: Mapped[Decimal] = mapped_column(Numeric(12, 2))  # what the owner counted
@@ -450,7 +456,7 @@ class EggSale(Base):
 
 
 class FeedPurchase(Base):
-    """Feed bought (in). Feed used comes from the daily records (out)."""
+    """Legacy feed purchases table (kept for migration compatibility; new data uses FeedBatch)."""
 
     __tablename__ = "feed_purchases"
     __table_args__ = (CheckConstraint("quantity_kg > 0", name="feed_quantity_positive"),)
@@ -464,3 +470,44 @@ class FeedPurchase(Base):
     notes: Mapped[str] = mapped_column(Text, default="")
     created_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class FeedBatch(Base):
+    """UC14: a feed purchase / lot tracked per batch with FIFO consumption."""
+
+    __tablename__ = "feed_batches"
+    __table_args__ = (
+        CheckConstraint("quantity_kg > 0", name="feed_batch_quantity_positive"),
+        Index("ix_feed_batches_farm_date", "farm_id", "received_date"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    farm_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("farms.id"), index=True)
+    feed_type: Mapped[str] = mapped_column(String(100), default="Pakan layer")
+    supplier: Mapped[str] = mapped_column(String(100), default="")
+    batch_code: Mapped[str] = mapped_column(String(100), default="")
+    received_date: Mapped[date] = mapped_column(Date)
+    quantity_kg: Mapped[Decimal] = mapped_column(Numeric(10, 2))
+    price_total: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    expiry_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    notes: Mapped[str] = mapped_column(Text, default="")
+    created_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class DailyWeather(Base):
+    """UC4: daily weather per farm fetched from Open-Meteo when online."""
+
+    __tablename__ = "daily_weather"
+    __table_args__ = (
+        UniqueConstraint("farm_id", "weather_date", name="uq_daily_weather_farm_date"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    farm_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("farms.id"), index=True)
+    weather_date: Mapped[date] = mapped_column(Date)
+    temp_max_c: Mapped[float | None] = mapped_column(Float, nullable=True)
+    temp_min_c: Mapped[float | None] = mapped_column(Float, nullable=True)
+    humidity_pct: Mapped[float | None] = mapped_column(Float, nullable=True)
+    rain_mm: Mapped[float | None] = mapped_column(Float, nullable=True)
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

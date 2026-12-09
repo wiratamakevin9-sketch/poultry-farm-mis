@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { House } from '../../api/types'
-import { getDb, type FarmDb } from '../../db/db'
+import { getDb, setMeta, type FarmDb } from '../../db/db'
 import { farmDate } from '../../lib/farmDate'
 import { WorkerProvider } from '../../sync/WorkerContext'
 import RecordForm from './RecordForm'
@@ -196,5 +196,32 @@ describe('RecordForm', () => {
     expect(photos.every((p) => p.status === 'pending' && p.record_date === farmDate())).toBe(true)
     const [record] = await db.records.toArray()
     expect(record.eggs_good).toBe(4000)
+  })
+
+  it('defaults to the oldest feed batch offline (FIFO) and displays day weather', async () => {
+    const user = userEvent.setup()
+    await setMeta(db, 'feed_batches', [
+      {
+        id: 'b-old', feed_type: 'Layer A', supplier: 'S1', batch_code: 'LOT-1',
+        received_date: '2026-12-01', quantity_kg: '1000', used_kg: '200', remaining_kg: '800',
+        price_total: null, expiry_date: null, notes: '',
+      },
+      {
+        id: 'b-new', feed_type: 'Layer B', supplier: 'S2', batch_code: 'LOT-2',
+        received_date: '2026-12-08', quantity_kg: '1000', used_kg: '0', remaining_kg: '1000',
+        price_total: null, expiry_date: null, notes: '',
+      },
+    ])
+    await setMeta(db, 'weather', [
+      { weather_date: farmDate(), temp_max_c: 32, temp_min_c: 24, humidity_pct: 75, rain_mm: 2.5 },
+    ])
+    renderForm()
+    await screen.findByText('Kandang 1')
+    expect(screen.getByText(/24–32°C/)).toBeInTheDocument()
+    await fillAllSteps(user, VALID)
+    await user.click(screen.getByRole('button', { name: 'Simpan' }))
+    expect(await screen.findByText('Tersimpan di HP. Akan dikirim saat ada sinyal.')).toBeInTheDocument()
+    const [record] = await db.records.toArray()
+    expect(record.feed_batch_id).toBe('b-old')
   })
 })

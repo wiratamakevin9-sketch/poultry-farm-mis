@@ -13,7 +13,7 @@ from app.models import (
     EggDisposal,
     EggGrade,
     EggSale,
-    FeedPurchase,
+    FeedBatch,
     StockAdjustment,
     StockItem,
 )
@@ -98,8 +98,8 @@ FEED_RATE_DAYS = 7  # the recent rate is the average of the last 7 days
 
 def feed_stock_kg(db: Session, farm_id: uuid.UUID) -> Decimal:
     bought = db.scalar(
-        select(func.coalesce(func.sum(FeedPurchase.quantity_kg), 0)).where(
-            FeedPurchase.farm_id == farm_id
+        select(func.coalesce(func.sum(FeedBatch.quantity_kg), 0)).where(
+            FeedBatch.farm_id == farm_id
         )
     )
     used = db.scalar(
@@ -108,6 +108,66 @@ def feed_stock_kg(db: Session, farm_id: uuid.UUID) -> Decimal:
         )
     )
     return Decimal(bought) - Decimal(used) + adjustments(db, farm_id, StockItem.FEED)
+
+
+def feed_batch_stocks(db: Session, farm_id: uuid.UUID) -> list[dict]:
+    """Per-batch remaining feed in FIFO order (oldest received_date first).
+
+    Records with feed_batch_id draw from that batch; records without feed_batch_id
+    draw FIFO from the oldest batch with stock remaining.
+    """
+    batches = list(
+        db.scalars(
+            select(FeedBatch)
+            .where(FeedBatch.farm_id == farm_id)
+            .order_by(FeedBatch.received_date.asc(), FeedBatch.created_at.asc(), FeedBatch.id.asc())
+        )
+    )
+    if not batches:
+        return []
+
+    direct_used: dict[uuid.UUID, Decimal] = defaultdict(Decimal)
+    unassigned_used = Decimal(0)
+    for batch_id, qty in db.execute(
+        select(DailyRecord.feed_batch_id, func.sum(DailyRecord.feed_kg))
+        .where(DailyRecord.farm_id == farm_id, DailyRecord.deleted_at.is_(None))
+        .group_by(DailyRecord.feed_batch_id)
+    ):
+        if batch_id is None:
+            unassigned_used += Decimal(qty)
+        else:
+            direct_used[batch_id] += Decimal(qty)
+
+    batch_adj: dict[uuid.UUID, Decimal] = defaultdict(Decimal)
+    for batch_id, delta in db.execute(
+        select(StockAdjustment.feed_batch_id, func.sum(StockAdjustment.delta))
+        .where(
+            StockAdjustment.farm_id == farm_id,
+            StockAdjustment.item == StockItem.FEED,
+            StockAdjustment.feed_batch_id.is_not(None),
+        )
+        .group_by(StockAdjustment.feed_batch_id)
+    ):
+        batch_adj[batch_id] += Decimal(delta)
+
+    results: list[dict] = []
+    for b in batches:
+        used = direct_used[b.id]
+        adj = batch_adj[b.id]
+        remaining = Decimal(b.quantity_kg) - used + adj
+        if unassigned_used > 0 and remaining > 0:
+            take = min(remaining, unassigned_used)
+            remaining -= take
+            used += take
+            unassigned_used -= take
+        results.append(
+            {
+                "batch": b,
+                "used_kg": used.quantize(Decimal("0.01")),
+                "remaining_kg": remaining.quantize(Decimal("0.01")),
+            }
+        )
+    return results
 
 
 def recent_feed_per_day(db: Session, farm_id: uuid.UUID, today: date) -> Decimal:

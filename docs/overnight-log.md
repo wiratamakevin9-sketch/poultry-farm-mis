@@ -117,3 +117,22 @@ Verified attached image (`System functionality: 14 use cases`, BIT304 Interim Pr
   - Backend (`uv run pytest`): **163 passed, 0 failed, 0 skipped** (52.43s)
   - Frontend (`npm test`): **82 passed, 0 failed, 0 skipped** (16 test files, 8.81s)
   - E2E (`npm run test:e2e`): **12 passed, 0 failed, 0 skipped** (31.8s)
+
+---
+
+## Phase 2: Feed Batches (UC14) & Weather on Daily Records (UC4)
+- **Completed:** 2026-12-10 01:18 WITA
+- **What was built:**
+  - `feed_batches` table (feed type, supplier, batch/lot code, received date, quantity kg, optional price & expiry), `daily_weather` table per farm & date, and `feed_batch_id` on `daily_records` and `stock_adjustments` via reversible Alembic migration `b2c3d4e5f602` (migrates existing `feed_purchases` rows into `feed_batches`).
+  - FIFO feed stock calculation (`feed_batch_stocks`) in `backend/app/stock.py`: records with `feed_batch_id` draw from that batch; records without one draw FIFO from the oldest batch with remaining stock.
+  - Endpoints: `GET /api/stock/feed/batches`, `POST /api/stock/feed/batches`, `POST /api/stock/feed/batches/{id}/count` (per-batch weighing), backwards-compatible `/api/stock/feed/purchases`, and `feed_batches` + `weather` returned in `GET /api/sync/pull` and `GET /api/records`.
+  - Weather service `backend/app/weather.py` calling Open-Meteo (no API key) when daily records arrive or on pull, cached once per farm/date, gracefully catching errors so sync is never blocked (mocked in tests with zero network calls).
+  - Frontend: `RecordForm` defaults to oldest batch with stock (FIFO) offline and displays the day's weather banner; `FeedSection` lists batches with remaining stock, per-batch weighing, and batch creation form; `RecordsPage` displays daily weather.
+- **Decisions without asking:**
+  - Kept `/api/stock/feed/purchases` backwards-compatible by inserting into `feed_batches` (`feed_type="Pakan layer"`), preserving all existing Iteration 2 feed tests.
+  - Stored pulled `feed_batches` and `weather` in Dexie `meta` (same pattern as `treatments_today`) for zero-friction offline availability.
+- **Test results:**
+  - Alembic migration `b2c3d4e5f602`: upgrade, downgrade, and re-upgrade verified.
+  - Backend (`uv run pytest`): **167 passed, 0 failed, 0 skipped** (54.66s)
+  - Frontend (`npm test`): **83 passed, 0 failed, 0 skipped** (16 test files, 9.99s)
+  - E2E (`npm run test:e2e`): **12 passed, 0 failed, 0 skipped** (33.6s)

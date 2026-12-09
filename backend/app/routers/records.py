@@ -7,9 +7,9 @@ from sqlalchemy import func, select
 
 from app.birds import start_of_day_birds
 from app.deps import DbSession, OwnerUser
-from app.models import ChickenHouse, DailyRecord, Photo, PhotoKind, User
+from app.models import ChickenHouse, DailyRecord, DailyWeather, Photo, PhotoKind, User
 from app.records import lock_record_writes, next_change_seq, record_out
-from app.schemas import OwnerRecordOut
+from app.schemas import OwnerRecordOut, WeatherOut
 
 router = APIRouter(prefix="/api/records", tags=["records"])
 
@@ -51,6 +51,11 @@ def list_records(
         )
     }
 
+    weather_by_date = {
+        w.weather_date: WeatherOut.model_validate(w)
+        for w in db.scalars(select(DailyWeather).where(DailyWeather.farm_id == owner.farm_id))
+    }
+
     out = []
     for record in records:
         alive = birds[record.id]
@@ -65,6 +70,7 @@ def list_records(
                 hdp=round(eggs / alive * 100, 2) if alive else 0.0,
                 feed_per_bird_g=round(float(record.feed_kg) * 1000 / alive, 1) if alive else 0.0,
                 photo_count=photo_counts.get((record.house_id, record.record_date), 0),
+                weather=weather_by_date.get(record.record_date),
             )
         )
     return out

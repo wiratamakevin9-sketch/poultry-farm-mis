@@ -19,7 +19,7 @@ from app.db import SessionLocal, engine
 from app.main import app
 from app.seed import seed
 
-TABLES = "feed_purchases, egg_sales, buyers, stock_adjustments, egg_disposals, treatments, vaccination_schedules, photos, health_observations, sync_conflicts, daily_records, flocks, chicken_houses, users, farms"
+TABLES = "daily_weather, feed_batches, feed_purchases, egg_sales, buyers, stock_adjustments, egg_disposals, treatments, vaccination_schedules, photos, health_observations, sync_conflicts, daily_records, flocks, chicken_houses, users, farms"
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -62,6 +62,14 @@ def photo_dir(tmp_path, monkeypatch) -> str:
     folder = str(tmp_path / "photos")
     monkeypatch.setattr(settings, "photo_dir", folder)
     return folder
+
+
+@pytest.fixture(autouse=True)
+def mock_weather_no_network(monkeypatch) -> None:
+    """Never make real Open-Meteo HTTP requests in automated tests."""
+    from app import weather
+
+    monkeypatch.setattr(weather, "fetch_open_meteo", lambda *args, **kwargs: None)
 
 
 @pytest.fixture

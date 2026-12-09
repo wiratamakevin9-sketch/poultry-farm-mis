@@ -11,6 +11,7 @@ export interface RecordValues {
   eggs_rejected: number
   eggs_dirty: number
   feed_kg: number
+  feed_batch_id?: string | null
   water_liters: number | null
   dead: number
   culled: number

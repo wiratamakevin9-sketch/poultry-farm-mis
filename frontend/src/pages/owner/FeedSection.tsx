@@ -1,28 +1,39 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { api } from '../../api/client'
-import type { FeedStock } from '../../api/types'
+import type { FeedBatch, FeedStock } from '../../api/types'
 import NumberField from '../../components/NumberField'
-import { Banner, Button, Card } from '../../components/ui'
+import { Badge, Banner, Button, Card } from '../../components/ui'
 import { farmDate } from '../../lib/farmDate'
-import { formatNumber } from '../../lib/format'
+import { formatDate, formatNumber } from '../../lib/format'
 import { parseDecimal } from '../../lib/validation'
 
-/** Feed stock: purchases in, daily records out (ADR 0003). */
+/** UC14: Feed stock & batches (FIFO consumption, per-batch weighing, 7-day warning). */
 export default function FeedSection({ onChange }: { onChange: () => void }) {
   const today = farmDate()
   const [feed, setFeed] = useState<FeedStock | null>(null)
+  const [batches, setBatches] = useState<FeedBatch[]>([])
   const [message, setMessage] = useState<{ kind: 'success' | 'error'; text: string } | null>(null)
   const [purchase, setPurchase] = useState({
-    purchase_date: today,
+    received_date: today,
+    feed_type: 'Pakan layer',
+    batch_code: '',
     quantity_kg: '',
     supplier: '',
     price_total: '',
+    expiry_date: '',
   })
   const [counted, setCounted] = useState('')
+  const [weighBatchId, setWeighBatchId] = useState<string | null>(null)
+  const [weighKg, setWeighKg] = useState('')
 
   const load = useCallback(async () => {
     try {
-      setFeed(await api<FeedStock>('/stock/feed'))
+      const [f, b] = await Promise.all([
+        api<FeedStock>('/stock/feed'),
+        api<FeedBatch[]>('/stock/feed/batches'),
+      ])
+      setFeed(f)
+      setBatches(b)
     } catch (err) {
       setMessage({ kind: 'error', text: (err as Error).message })
     }
@@ -32,51 +43,79 @@ export default function FeedSection({ onChange }: { onChange: () => void }) {
     load()
   }, [load])
 
-  async function post(path: string, body: object, success: string) {
-    setMessage(null)
-    try {
-      setFeed(await api<FeedStock>(path, { method: 'POST', body: JSON.stringify(body) }))
-      setMessage({ kind: 'success', text: success })
-      onChange()
-      return true
-    } catch (err) {
-      setMessage({ kind: 'error', text: (err as Error).message })
-      return false
-    }
-  }
-
   const kg = parseDecimal(purchase.quantity_kg)
   const price = purchase.price_total.trim() === '' ? null : parseDecimal(purchase.price_total)
 
   async function submitPurchase(event: FormEvent) {
     event.preventDefault()
-    const ok = await post(
-      '/stock/feed/purchases',
-      { ...purchase, quantity_kg: kg, price_total: price },
-      `Pembelian ${formatNumber(kg ?? 0, 1)} kg pakan dicatat.`,
-    )
-    if (ok) setPurchase({ ...purchase, quantity_kg: '', price_total: '' })
+    setMessage(null)
+    try {
+      await api<FeedBatch>('/stock/feed/batches', {
+        method: 'POST',
+        body: JSON.stringify({
+          feed_type: purchase.feed_type.trim() || 'Pakan layer',
+          supplier: purchase.supplier.trim(),
+          batch_code: purchase.batch_code.trim(),
+          received_date: purchase.received_date,
+          quantity_kg: kg,
+          price_total: price,
+          expiry_date: purchase.expiry_date || null,
+        }),
+      })
+      setMessage({ kind: 'success', text: `Pembelian ${formatNumber(kg ?? 0, 1)} kg pakan dicatat.` })
+      setPurchase({ ...purchase, quantity_kg: '', price_total: '', batch_code: '', expiry_date: '' })
+      await load()
+      onChange()
+    } catch (err) {
+      setMessage({ kind: 'error', text: (err as Error).message })
+    }
   }
 
   async function submitCount(event: FormEvent) {
     event.preventDefault()
-    const ok = await post(
-      '/stock/feed/count',
-      { counted_kg: parseDecimal(counted) },
-      'Hasil timbang pakan disimpan. Stok disesuaikan.',
-    )
-    if (ok) setCounted('')
+    setMessage(null)
+    try {
+      await api<FeedStock>('/stock/feed/count', {
+        method: 'POST',
+        body: JSON.stringify({ counted_kg: parseDecimal(counted) }),
+      })
+      setMessage({ kind: 'success', text: 'Hasil timbang pakan disimpan. Stok disesuaikan.' })
+      setCounted('')
+      await load()
+      onChange()
+    } catch (err) {
+      setMessage({ kind: 'error', text: (err as Error).message })
+    }
+  }
+
+  async function submitBatchWeigh(event: FormEvent) {
+    event.preventDefault()
+    if (!weighBatchId) return
+    setMessage(null)
+    try {
+      await api<FeedBatch>(`/stock/feed/batches/${weighBatchId}/count`, {
+        method: 'POST',
+        body: JSON.stringify({ counted_kg: parseDecimal(weighKg), reason: 'Timbang ulang batch' }),
+      })
+      setMessage({ kind: 'success', text: 'Hasil timbang batch pakan disimpan.' })
+      setWeighBatchId(null)
+      setWeighKg('')
+      await load()
+      onChange()
+    } catch (err) {
+      setMessage({ kind: 'error', text: (err as Error).message })
+    }
   }
 
   return (
     <div className="stack">
-      <h2 style={{ fontSize: 'var(--font-size-h1)', marginBottom: 0 }}>Stok pakan</h2>
+      <h2 style={{ fontSize: 'var(--font-size-h1)', marginBottom: 0 }}>Stok &amp; Batch Pakan</h2>
       {message && (
         <Banner tone={message.kind === 'success' ? 'success' : 'error'}>{message.text}</Banner>
       )}
       {feed && (
         <Card className={`stock-card ${feed.low ? 'stock-card--held' : ''}`}>
-          <span className="muted">Sisa pakan</span>
+          <span className="muted">Total sisa pakan</span>
           <strong data-testid="feed-stock">{formatNumber(Number(feed.stock_kg), 1)} kg</strong>
           <span className="muted">
             Pemakaian rata-rata 7 hari: {formatNumber(Number(feed.per_day_kg), 1)} kg/hari
@@ -89,25 +128,126 @@ export default function FeedSection({ onChange }: { onChange: () => void }) {
           )}
           {feed.low && (
             <Banner tone="error">
-              Stok pakan menipis (kurang dari 7 hari). Segera beli pakan.
+              Stok pakan menipis (kurang dari batas aman). Segera beli pakan.
             </Banner>
           )}
         </Card>
       )}
 
+      {batches.length > 0 && (
+        <Card stack>
+          <h2>Daftar batch pakan (urutan FIFO)</h2>
+          <ul className="item-list">
+            {batches.map((b) => {
+              const rem = Number(b.remaining_kg)
+              return (
+                <li key={b.id} className="stack stack--tight">
+                  <div className="row row--between">
+                    <strong>
+                      {b.feed_type}
+                      {b.batch_code ? ` · ${b.batch_code}` : ''}
+                    </strong>
+                    <Badge tone={rem > 0 ? 'ok' : 'neutral'}>
+                      Sisa {formatNumber(rem, 1)} kg
+                    </Badge>
+                  </div>
+                  <span className="muted">
+                    Masuk {formatDate(b.received_date)} · Awal {formatNumber(Number(b.quantity_kg), 1)} kg
+                    {b.supplier && ` · ${b.supplier}`}
+                    {b.expiry_date && ` · Kedaluwarsa ${formatDate(b.expiry_date)}`}
+                  </span>
+                  {weighBatchId === b.id ? (
+                    <form className="stack stack--tight" onSubmit={submitBatchWeigh}>
+                      <NumberField
+                        id={`weigh-${b.id}`}
+                        label="Sisa sebenarnya batch ini"
+                        unit="kg"
+                        decimal
+                        value={weighKg}
+                        onChange={setWeighKg}
+                      />
+                      <div className="row">
+                        <Button type="submit" disabled={parseDecimal(weighKg) === null}>
+                          Simpan timbang batch
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          onClick={() => {
+                            setWeighBatchId(null)
+                            setWeighKg('')
+                          }}
+                        >
+                          Batal
+                        </Button>
+                      </div>
+                    </form>
+                  ) : (
+                    <Button
+                      variant="secondary"
+                      style={{ alignSelf: 'flex-start' }}
+                      onClick={() => {
+                        setWeighBatchId(b.id)
+                        setWeighKg(String(Math.max(0, rem)).replace('.', ','))
+                      }}
+                    >
+                      Timbang batch ini
+                    </Button>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+        </Card>
+      )}
+
       <Card>
         <form className="stack" onSubmit={submitPurchase}>
-          <h2>Catat pembelian pakan</h2>
-          <label>
-            Tanggal
-            <input
-              type="date"
-              value={purchase.purchase_date}
-              max={today}
-              required
-              onChange={(e) => setPurchase({ ...purchase, purchase_date: e.target.value })}
-            />
-          </label>
+          <h2>Catat pembelian pakan (batch baru)</h2>
+          <div className="grid-2">
+            <label>
+              Tanggal terima
+              <input
+                type="date"
+                value={purchase.received_date}
+                max={today}
+                required
+                onChange={(e) => setPurchase({ ...purchase, received_date: e.target.value })}
+              />
+            </label>
+            <label>
+              Jenis pakan
+              <input
+                value={purchase.feed_type}
+                maxLength={100}
+                required
+                onChange={(e) => setPurchase({ ...purchase, feed_type: e.target.value })}
+              />
+            </label>
+          </div>
+          <div className="grid-2">
+            <label>
+              <span>
+                Kode batch / lot <span className="muted">– opsional</span>
+              </span>
+              <input
+                value={purchase.batch_code}
+                maxLength={100}
+                placeholder="Contoh: LOT-2026-12"
+                onChange={(e) => setPurchase({ ...purchase, batch_code: e.target.value })}
+              />
+            </label>
+            <label>
+              <span>
+                Pemasok <span className="muted">– opsional</span>
+              </span>
+              <input
+                value={purchase.supplier}
+                maxLength={100}
+                onChange={(e) => setPurchase({ ...purchase, supplier: e.target.value })}
+              />
+            </label>
+          </div>
           <NumberField
             id="feed-kg"
             label="Jumlah"
@@ -116,25 +256,27 @@ export default function FeedSection({ onChange }: { onChange: () => void }) {
             value={purchase.quantity_kg}
             onChange={(v) => setPurchase({ ...purchase, quantity_kg: v })}
           />
-          <label>
-            <span>
-              Pemasok <span className="muted">– opsional</span>
-            </span>
-            <input
-              value={purchase.supplier}
-              maxLength={100}
-              onChange={(e) => setPurchase({ ...purchase, supplier: e.target.value })}
+          <div className="grid-2">
+            <NumberField
+              id="feed-price"
+              label="Total harga"
+              unit="Rp"
+              decimal
+              optional
+              value={purchase.price_total}
+              onChange={(v) => setPurchase({ ...purchase, price_total: v })}
             />
-          </label>
-          <NumberField
-            id="feed-price"
-            label="Total harga"
-            unit="Rp"
-            decimal
-            optional
-            value={purchase.price_total}
-            onChange={(v) => setPurchase({ ...purchase, price_total: v })}
-          />
+            <label>
+              <span>
+                Kedaluwarsa <span className="muted">– opsional</span>
+              </span>
+              <input
+                type="date"
+                value={purchase.expiry_date}
+                onChange={(e) => setPurchase({ ...purchase, expiry_date: e.target.value })}
+              />
+            </label>
+          </div>
           <Button type="submit" size="lg" fullWidth disabled={kg === null || kg <= 0}>
             Simpan pembelian
           </Button>
@@ -143,7 +285,7 @@ export default function FeedSection({ onChange }: { onChange: () => void }) {
 
       <Card>
         <form className="stack" onSubmit={submitCount}>
-          <h2>Timbang pakan di gudang</h2>
+          <h2>Timbang total pakan di gudang</h2>
           <NumberField
             id="feed-count"
             label="Pakan sebenarnya"

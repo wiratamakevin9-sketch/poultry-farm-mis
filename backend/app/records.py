@@ -16,6 +16,7 @@ VALUE_FIELDS = (
     "eggs_rejected",
     "eggs_dirty",
     "feed_kg",
+    "feed_batch_id",
     "water_liters",
     "dead",
     "culled",

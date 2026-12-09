@@ -1,9 +1,10 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ArrowLeft, ArrowRight, CheckCircle2, Save } from 'lucide-react'
+import { ArrowLeft, ArrowRight, CheckCircle2, CloudSun, Save } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import type { DailyWeather, FeedBatch } from '../../api/types'
 import NumberField from '../../components/NumberField'
-import { Banner, Button, Card, PageHeader, Skeleton, Stepper } from '../../components/ui'
+import { Banner, Button, Card, PageHeader, Select, Skeleton, Stepper } from '../../components/ui'
 import { getMeta, type LocalRecord, type RecordValues, type TrayCategory } from '../../db/db'
 import { addPhoto, removePhoto, trayPhotos } from '../../db/photos'
 import { findRecord, liveBirdsAtStart, saveRecord } from '../../db/records'
@@ -79,15 +80,28 @@ export default function RecordForm() {
   const [done, setDone] = useState(false)
   const [trays, setTrays] = useState('')
   const [remainder, setRemainder] = useState('')
+  const [feedBatchId, setFeedBatchId] = useState<string>('')
   const [newPhotos, setNewPhotos] = useState<NewTrayPhoto[]>([])
   const eggsPerTray = useLiveQuery(() => getMeta(db, 'eggs_per_tray', 30), [db], 30)
+  const feedBatches = useLiveQuery(() => getMeta<FeedBatch[]>(db, 'feed_batches', []), [db], [])
+  const weatherList = useLiveQuery(() => getMeta<DailyWeather[]>(db, 'weather', []), [db], [])
   const savedPhotos = useLiveQuery(() => trayPhotos(db, houseId, date), [db, houseId, date], [])
 
   useEffect(() => {
     if (existing === undefined || loadedId !== undefined) return
     setLoadedId(existing?.id ?? null)
-    if (existing) setForm(toForm(existing))
+    if (existing) {
+      setForm(toForm(existing))
+      setFeedBatchId(existing.feed_batch_id ?? '')
+    }
   }, [existing, loadedId])
+
+  // Default to the oldest batch with stock (FIFO) when creating a new record offline.
+  useEffect(() => {
+    if (loadedId === null && feedBatchId === '' && feedBatches.length > 0) {
+      setFeedBatchId(feedBatches[0].id)
+    }
+  }, [loadedId, feedBatchId, feedBatches])
 
   if (house === undefined || existing === undefined || liveBirds === undefined) {
     return <Skeleton lines={4} />
@@ -173,7 +187,7 @@ export default function RecordForm() {
           house_id: house.id,
           flock_id: flock.id,
           record_date: date,
-          values,
+          values: { ...values, feed_batch_id: feedBatchId || null },
           user_id: user.id,
         })
         for (const { category, photo } of newPhotos) {
@@ -228,6 +242,25 @@ export default function RecordForm() {
           lagi.
         </Banner>
       )}
+      {(() => {
+        const dayWeather = weatherList.find((w) => w.weather_date === date)
+        if (!dayWeather) return null
+        return (
+          <Banner tone="info">
+            <span className="row" style={{ gap: 6 }}>
+              <CloudSun size={18} aria-hidden />
+              <span>
+                Cuaca {formatDate(date)}:{' '}
+                {dayWeather.temp_min_c != null && dayWeather.temp_max_c != null
+                  ? `${formatNumber(dayWeather.temp_min_c, 0)}–${formatNumber(dayWeather.temp_max_c, 0)}°C`
+                  : '–'}
+                {dayWeather.humidity_pct != null && ` · lembap ${formatNumber(dayWeather.humidity_pct, 0)}%`}
+                {dayWeather.rain_mm != null && ` · hujan ${formatNumber(dayWeather.rain_mm, 1)} mm`}
+              </span>
+            </span>
+          </Banner>
+        )
+      })()}
 
       <Stepper steps={STEPS} current={step} onSelect={setStep} />
 
@@ -308,6 +341,23 @@ export default function RecordForm() {
       {step === 1 && (
         <Card stack>
           <h2>2. Pakan &amp; air</h2>
+          {feedBatches.length > 0 && (
+            <Select
+              id="feed_batch_id"
+              label="Batch pakan"
+              hint="Otomatis memilih batch paling lama (FIFO). Bisa diganti jika memakai batch lain."
+              value={feedBatchId}
+              onChange={(e) => setFeedBatchId(e.target.value)}
+            >
+              <option value="">Otomatis (FIFO)</option>
+              {feedBatches.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.feed_type}
+                  {b.batch_code ? ` (${b.batch_code})` : ''} · sisa {formatNumber(Number(b.remaining_kg), 1)} kg
+                </option>
+              ))}
+            </Select>
+          )}
           <NumberField
             id="feed_kg"
             label="Pakan"

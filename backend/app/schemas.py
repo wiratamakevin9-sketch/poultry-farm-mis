@@ -175,6 +175,7 @@ class RecordIn(BaseModel):
     eggs_rejected: int
     eggs_dirty: int = 0  # older app versions do not send it
     feed_kg: Decimal
+    feed_batch_id: uuid.UUID | None = None
     water_liters: Decimal | None = None
     dead: int
     culled: int
@@ -195,6 +196,7 @@ class RecordOut(ORMModel):
     eggs_rejected: int
     eggs_dirty: int
     feed_kg: Decimal
+    feed_batch_id: uuid.UUID | None = None
     water_liters: Decimal | None
     dead: int
     culled: int
@@ -216,6 +218,7 @@ class OwnerRecordOut(RecordOut):
     hdp: float  # hen-day production, %
     feed_per_bird_g: float
     photo_count: int  # egg tray photos for this house and day
+    weather: "WeatherOut | None" = None
 
 
 # ---------- sync ----------
@@ -270,6 +273,8 @@ class PullResponse(BaseModel):
     vaccinations: list["VaccinationOut"]
     # Medicine to give today (treatments in their giving phase), for the same panel.
     treatments_today: list["TreatmentOut"]
+    feed_batches: list["FeedBatchOut"] = Field(default_factory=list)
+    weather: list["WeatherOut"] = Field(default_factory=list)
     server_today: date
     eggs_per_tray: int
 
@@ -280,6 +285,7 @@ class RecordValues(BaseModel):
     eggs_rejected: int
     eggs_dirty: int = 0  # older app versions do not send it
     feed_kg: Decimal
+    feed_batch_id: uuid.UUID | None = None
     water_liters: Decimal | None = None
     dead: int
     culled: int
@@ -558,6 +564,39 @@ class FeedPurchaseIn(BaseModel):
 class FeedCountIn(BaseModel):
     counted_kg: Decimal = Field(ge=0, max_digits=12, decimal_places=2)
     reason: str = Field(default="", max_length=500)
+
+
+class FeedBatchIn(BaseModel):
+    feed_type: str = Field(default="Pakan layer", min_length=1, max_length=100)
+    supplier: str = Field(default="", max_length=100)
+    batch_code: str = Field(default="", max_length=100)
+    received_date: date
+    quantity_kg: Decimal = Field(gt=0, max_digits=10, decimal_places=2)
+    price_total: Decimal | None = Field(default=None, ge=0, max_digits=14, decimal_places=2)
+    expiry_date: date | None = None
+    notes: str = Field(default="", max_length=500)
+
+
+class FeedBatchOut(ORMModel):
+    id: uuid.UUID
+    feed_type: str
+    supplier: str
+    batch_code: str
+    received_date: date
+    quantity_kg: Decimal
+    used_kg: Decimal
+    remaining_kg: Decimal
+    price_total: Decimal | None
+    expiry_date: date | None
+    notes: str
+
+
+class WeatherOut(ORMModel):
+    weather_date: date
+    temp_max_c: float | None
+    temp_min_c: float | None
+    humidity_pct: float | None
+    rain_mm: float | None
 
 
 # ---------- reports (dashboard) ----------

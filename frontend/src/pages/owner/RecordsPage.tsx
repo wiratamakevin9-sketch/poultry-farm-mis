@@ -192,6 +192,15 @@ export default function RecordsPage() {
                     Pakan/ekor: {formatNumber(r.feed_per_bird_g, 1)} g · Kirim:{' '}
                     {formatDateTime(r.server_updated_at)}
                   </span>
+                  {r.weather && (
+                    <span className="muted">
+                      Cuaca:{' '}
+                      {r.weather.temp_min_c != null && r.weather.temp_max_c != null
+                        ? `${formatNumber(r.weather.temp_min_c, 0)}–${formatNumber(r.weather.temp_max_c, 0)}°C`
+                        : '–'}
+                      {r.weather.rain_mm != null && ` · hujan ${formatNumber(r.weather.rain_mm, 1)} mm`}
+                    </span>
+                  )}
                   <div className="row">
                     {r.photo_count > 0 && (
                       <Button
@@ -229,6 +238,7 @@ export default function RecordsPage() {
                   <th className="num">Mati</th>
                   <th className="num">Afkir</th>
                   <th>Diisi oleh</th>
+                  <th>Cuaca</th>
                   <th>Terkirim</th>
                   <th>Foto</th>
                   <th></th>
@@ -247,6 +257,13 @@ export default function RecordsPage() {
                     <td className="num">{formatNumber(r.dead)}</td>
                     <td className="num">{formatNumber(r.culled)}</td>
                     <td>{r.updated_by_name}</td>
+                    <td>
+                      {r.weather && r.weather.temp_max_c != null
+                        ? `${formatNumber(r.weather.temp_max_c, 0)}°C${
+                            r.weather.rain_mm != null ? ` / ${formatNumber(r.weather.rain_mm, 1)}mm` : ''
+                          }`
+                        : '–'}
+                    </td>
                     <td>{formatDateTime(r.server_updated_at)}</td>
                     <td>
                       {r.photo_count > 0 ? (

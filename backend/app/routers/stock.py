@@ -1,5 +1,6 @@
 """Egg and feed stock for the owner, scoped per farm (ADR 0003)."""
 
+import uuid
 from datetime import timedelta
 from decimal import Decimal
 
@@ -9,18 +10,35 @@ from sqlalchemy import select
 from app.config import settings
 from app.deps import DbSession, OwnerUser
 from app.farm_time import farm_today
-from app.models import EggDisposal, EggGrade, Farm, FeedPurchase, StockAdjustment, StockItem, User
+from app.models import (
+    EggDisposal,
+    EggGrade,
+    Farm,
+    FeedBatch,
+    StockAdjustment,
+    StockItem,
+    User,
+)
 from app.schemas import (
     EggCountIn,
     EggDisposalIn,
     EggStockLine,
     EggStockOut,
+    FeedBatchIn,
+    FeedBatchOut,
     FeedCountIn,
     FeedPurchaseIn,
     FeedStockOut,
     StockMovement,
 )
-from app.stock import GRADE_ITEMS, SELLABLE, egg_stock, feed_stock_kg, recent_feed_per_day
+from app.stock import (
+    GRADE_ITEMS,
+    SELLABLE,
+    egg_stock,
+    feed_batch_stocks,
+    feed_stock_kg,
+    recent_feed_per_day,
+)
 
 router = APIRouter(prefix="/api/stock", tags=["stock"])
 
@@ -144,16 +162,16 @@ def movements(db: DbSession, owner: OwnerUser, days: int = 30) -> list[StockMove
         ]
         + [
             StockMovement(
-                date=p.purchase_date,
+                date=b.received_date,
                 kind="PURCHASE",
                 item=StockItem.FEED.value,
-                quantity=p.quantity_kg,
-                note=" · ".join(x for x in (p.supplier, p.notes) if x),
-                by=names.get(p.created_by, ""),
+                quantity=b.quantity_kg,
+                note=" · ".join(x for x in (b.feed_type, b.batch_code, b.supplier, b.notes) if x),
+                by=names.get(b.created_by, ""),
             )
-            for p in db.scalars(
-                select(FeedPurchase).where(
-                    FeedPurchase.farm_id == owner.farm_id, FeedPurchase.purchase_date >= since
+            for b in db.scalars(
+                select(FeedBatch).where(
+                    FeedBatch.farm_id == owner.farm_id, FeedBatch.received_date >= since
                 )
             )
         ]
@@ -178,6 +196,80 @@ def get_feed_stock(db: DbSession, owner: OwnerUser) -> FeedStockOut:
     )
 
 
+def batch_out(entry: dict) -> FeedBatchOut:
+    b: FeedBatch = entry["batch"]
+    return FeedBatchOut(
+        id=b.id,
+        feed_type=b.feed_type,
+        supplier=b.supplier,
+        batch_code=b.batch_code,
+        received_date=b.received_date,
+        quantity_kg=b.quantity_kg,
+        used_kg=entry["used_kg"],
+        remaining_kg=entry["remaining_kg"],
+        price_total=b.price_total,
+        expiry_date=b.expiry_date,
+        notes=b.notes,
+    )
+
+
+@router.get("/feed/batches")
+def list_feed_batches(db: DbSession, owner: OwnerUser) -> list[FeedBatchOut]:
+    return [batch_out(entry) for entry in feed_batch_stocks(db, owner.farm_id)]
+
+
+@router.post("/feed/batches", status_code=status.HTTP_201_CREATED)
+def create_feed_batch(body: FeedBatchIn, db: DbSession, owner: OwnerUser) -> FeedBatchOut:
+    if body.received_date > farm_today():
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "Tanggal tidak boleh di masa depan."
+        )
+    batch = FeedBatch(
+        farm_id=owner.farm_id,
+        feed_type=body.feed_type.strip(),
+        supplier=body.supplier.strip(),
+        batch_code=body.batch_code.strip(),
+        received_date=body.received_date,
+        quantity_kg=body.quantity_kg,
+        price_total=body.price_total,
+        expiry_date=body.expiry_date,
+        notes=body.notes.strip(),
+        created_by=owner.id,
+    )
+    db.add(batch)
+    db.commit()
+    entry = next(e for e in feed_batch_stocks(db, owner.farm_id) if e["batch"].id == batch.id)
+    return batch_out(entry)
+
+
+@router.post("/feed/batches/{batch_id}/count", status_code=status.HTTP_201_CREATED)
+def count_feed_batch(
+    batch_id: uuid.UUID, body: FeedCountIn, db: DbSession, owner: OwnerUser
+) -> FeedBatchOut:
+    """Record a physical weighing for one specific feed batch."""
+    stocks = feed_batch_stocks(db, owner.farm_id)
+    entry = next((e for e in stocks if e["batch"].id == batch_id), None)
+    if entry is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Batch pakan tidak ditemukan.")
+    delta = body.counted_kg - entry["remaining_kg"]
+    if delta != 0:
+        db.add(
+            StockAdjustment(
+                farm_id=owner.farm_id,
+                adjust_date=farm_today(),
+                item=StockItem.FEED,
+                feed_batch_id=batch_id,
+                delta=delta,
+                counted=body.counted_kg,
+                reason=body.reason.strip(),
+                created_by=owner.id,
+            )
+        )
+        db.commit()
+    updated = next(e for e in feed_batch_stocks(db, owner.farm_id) if e["batch"].id == batch_id)
+    return batch_out(updated)
+
+
 @router.post("/feed/purchases", status_code=status.HTTP_201_CREATED)
 def buy_feed(body: FeedPurchaseIn, db: DbSession, owner: OwnerUser) -> FeedStockOut:
     if body.purchase_date > farm_today():
@@ -185,11 +277,13 @@ def buy_feed(body: FeedPurchaseIn, db: DbSession, owner: OwnerUser) -> FeedStock
             status.HTTP_422_UNPROCESSABLE_CONTENT, "Tanggal tidak boleh di masa depan."
         )
     db.add(
-        FeedPurchase(
+        FeedBatch(
             farm_id=owner.farm_id,
-            purchase_date=body.purchase_date,
-            quantity_kg=body.quantity_kg,
+            feed_type="Pakan layer",
             supplier=body.supplier.strip(),
+            batch_code="",
+            received_date=body.purchase_date,
+            quantity_kg=body.quantity_kg,
             price_total=body.price_total,
             notes=body.notes.strip(),
             created_by=owner.id,

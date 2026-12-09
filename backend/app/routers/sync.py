@@ -12,6 +12,7 @@ from app.models import (
     ConflictStatus,
     DailyRecord,
     Farm,
+    FeedBatch,
     Role,
     SyncConflict,
     User,
@@ -29,10 +30,13 @@ from app.records import (
 from app.routers.conflicts import open_conflicts
 from app.routers.health import worker_observations
 from app.routers.houses import active_flock, house_out
+from app.routers.stock import batch_out
 from app.routers.treatments import treatments_today
 from app.routers.vaccinations import worker_vaccinations
-from app.schemas import PullResponse, PushRequest, PushResponse, PushResult, RecordIn
+from app.schemas import PullResponse, PushRequest, PushResponse, PushResult, RecordIn, WeatherOut
+from app.stock import feed_batch_stocks
 from app.validation import validate_record
+from app.weather import ensure_weather, recent_weather
 
 router = APIRouter(prefix="/api/sync", tags=["sync"])
 
@@ -84,6 +88,15 @@ def _push_one(db: Session, raw: dict, user: User) -> PushResult:
             status="rejected",
             errors={field: "Isian tidak valid." for field in fields} or {"_": "Data tidak valid."},
         )
+
+    if incoming.feed_batch_id is not None:
+        batch = db.get(FeedBatch, incoming.feed_batch_id)
+        if batch is None or batch.farm_id != user.farm_id:
+            return PushResult(
+                id=raw_id,
+                status="rejected",
+                errors={"feed_batch_id": "Batch pakan tidak ditemukan."},
+            )
 
     existing = db.get(DailyRecord, incoming.id)
     edited_on = farm_date(incoming.client_updated_at)
@@ -172,12 +185,22 @@ def _push_one(db: Session, raw: dict, user: User) -> PushResult:
 def push(body: PushRequest, db: DbSession, user: WorkerUser) -> PushResponse:
     lock_record_writes(db)
     results = []
+    dates_to_weather = set()
     for raw in body.records:
         with db.begin_nested() as savepoint:
             result = _push_one(db, raw, user)
             if result.status == "rejected":
                 savepoint.rollback()
+            elif result.status == "accepted" and raw.get("record_date"):
+                try:
+                    from datetime import date as _date
+
+                    dates_to_weather.add(_date.fromisoformat(str(raw["record_date"])))
+                except ValueError:
+                    pass
         results.append(result)
+    for day in dates_to_weather:
+        ensure_weather(db, user.farm_id, day)
     db.commit()
     return PushResponse(results=results)
 
@@ -201,6 +224,13 @@ def pull(db: DbSession, user: CurrentUser, since: int = Query(default=0, ge=0)) 
     )
     farm = db.get(Farm, user.farm_id)
     eggs_per_tray = farm.eggs_per_tray if farm else settings.eggs_per_tray
+    today = farm_today()
+    ensure_weather(db, user.farm_id, today)
+    db.commit()
+    available_batches = [
+        batch_out(e) for e in feed_batch_stocks(db, user.farm_id) if e["remaining_kg"] > 0
+    ]
+    weather_rows = [WeatherOut.model_validate(w) for w in recent_weather(db, user.farm_id, today)]
     return PullResponse(
         records=[record_out(r) for r in records],
         cursor=records[-1].change_seq if records else since,
@@ -210,6 +240,8 @@ def pull(db: DbSession, user: CurrentUser, since: int = Query(default=0, ge=0)) 
         observations=worker_observations(db, user) if user.role == Role.WORKER else [],
         vaccinations=worker_vaccinations(db, user.farm_id) if user.role == Role.WORKER else [],
         treatments_today=treatments_today(db, user.farm_id) if user.role == Role.WORKER else [],
-        server_today=farm_today(),
+        feed_batches=available_batches,
+        weather=weather_rows,
+        server_today=today,
         eggs_per_tray=eggs_per_tray,
     )
