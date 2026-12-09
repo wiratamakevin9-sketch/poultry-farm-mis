@@ -1,0 +1,77 @@
+# Overnight Run Log
+
+Started: 2026-12-10 00:43 WITA (`before-overnight` baseline on `main`).
+
+## Environment & Baseline Check
+- Tools verified: Docker 29.10.1 (daemon running, `poultry-farm-mis-db-1` up), Node v24.11.0, npm 11.18.0, Python 3.14.0, `uv` 0.13.13 (installed to `C:\Users\LENOVO\.local\bin`), Playwright Chromium installed.
+- Baseline test suites (before any code changes):
+  - Backend (`uv run pytest`): **157 passed, 0 failed, 0 skipped** (62.92s)
+  - Frontend (`npm test`): **81 passed, 0 failed, 0 skipped** (15 test files, 9.05s)
+  - E2E (`npm run test:e2e`): **9 passed, 0 failed, 0 skipped** (26.6s; main page ready in 318 ms under 4x CPU slowdown)
+
+### Phase 0 Completion
+- Completed: 2026-12-10 00:47 WITA. Zero code changes. Tagged `phase-0-done`.
+
+---
+
+## Phase 0: Gap Analysis (No Code Changes)
+
+### Use Case Diagram vs PRD Section 4 Check
+Verified attached image (`System functionality: 14 use cases`, BIT304 Interim Presentation slide 10) against `docs/prd.md` section 4:
+- **Exact match.** Member A (7 use cases: UC1, UC3, UC4, UC5, UC7, UC8, UC14) and Member B (7 use cases: UC2, UC6, UC9, UC10, UC11, UC12, UC13), external Weather API feeding UC4, `<<extend>>` relationships from UC5 & UC6 to UC4, UC13 & UC14 feeding UC4, UC4 -> UC7 -> UC8 -> UC9 -> UC10 -> UC11 & UC12, and feedback loop UC10 -> UC7 all match `docs/prd.md` section 4 without disagreement.
+
+### Per-Use-Case Gap Analysis (UC1–UC14)
+
+| UC | Name | What Exists (Files, Endpoints, Screens, Tests) | What Is Missing | PRD vs Code Disagreements |
+|---|---|---|---|---|
+| **UC1** | Register Account | `backend/app/routers/users.py` (`POST /api/users` owner creates users), `backend/app/security.py` (argon2), `frontend/src/pages/owner/UsersPage.tsx`, `backend/tests/test_owner_management.py`. | `POST /api/auth/register`, `GET /api/auth/config`, `REGISTRATION_ENABLED` setting, registration screen linked from LoginPage, farm creation on signup. | None (not started). |
+| **UC2** | Login | `backend/app/routers/auth.py` (`POST /api/auth/login`, `/refresh`, `/me`), `backend/app/deps.py`, `backend/app/security.py`, `frontend/src/pages/LoginPage.tsx`, `frontend/src/auth/`, `backend/tests/test_auth.py`. | `farm_id` scoping on user, JWT/session, and all downstream endpoints; `farm_name` in user/session payload so header isn't hardcoded to `"Beneng Bahagia"`. | `Layout.tsx` and `health_pdf.py` hardcode `"Beneng Bahagia"` instead of reading farm name. |
+| **UC3** | Manage Farm | `backend/app/routers/houses.py` (`/api/houses`), `flocks.py` (`/api/flocks`), `users.py` (`/api/users`), `backend/app/config.py` (global settings), `frontend/src/pages/owner/HousesPage.tsx`, `UsersPage.tsx`, `backend/tests/test_owner_management.py`. | `farms` table, `farm_id` FK + scoping across every farm table and router, farm profile endpoints (`GET/PATCH /api/farm`), per-farm settings (`egg_weight_g`, `eggs_per_tray`, `feed_low_days`, `latitude`, `longitude`, `address`, `timezone`), `"Atur peternakan"` UI screen. | Unique constraints on `chicken_houses.name` and `buyers.name` are currently global instead of per-farm. |
+| **UC4** | Manage Daily Flock & Symptom Data | `backend/app/models.py` (`DailyRecord`, `SyncConflict`, `Photo`, `HealthObservation`), `backend/app/routers/sync.py`, `records.py`, `conflicts.py`, `photos.py`, `health.py`, `backend/app/validation.py`, `frontend/src/pages/worker/RecordForm.tsx`, `TrayPhotos.tsx`, `HealthForm.tsx`, `ConflictsPage.tsx`, `frontend/src/db/`, `frontend/src/sync/`, `test_sync.py`, `test_conflicts.py`, `test_validation.py`, `test_photos.py`, `test_health_observations.py`, `RecordForm.test.tsx`, `HealthForm.test.tsx`, `offline-sync.spec.ts`, `photos-health.spec.ts`. | `feed_batch_id` on `DailyRecord` and offline batch selection (UC14), `daily_weather` fetch from Open-Meteo and display on daily form / owner records table, 3-step wizard UI redesign (PRD §7.4). | Comments in `models.py` / `health.py` still use old numbering ("UC13" for tray photos, "UC14" for health observations), matching ADR 0004 mapping note. |
+| **UC5** | Digitise Notebook Photo | Generic photo queue in `frontend/src/db/photos.ts`, `frontend/src/sync/photos.ts`, `backend/app/routers/photos.py`. | `PhotoKind.NOTEBOOK`, `notebook_drafts` table, Gemini extraction service (`google-genai`), endpoints to upload/read/confirm notebook drafts, offline queue + review/confirmation screen, `backend/ml/eval_notebook.py`. | None (not started). |
+| **UC6** | Record Voice Notes | None. | `voice_notes` table, MediaRecorder offline recording UI + IndexedDB audio blob store + upload queue, Gemini transcription/extraction service, review/apply screen (to daily record or symptom report), `backend/ml/eval_voice.py`. | None (not started). |
+| **UC7** | Create Detection Model | Weekly indicator calculations in `backend/app/reports.py`, `backend/tests/test_reports.py`. | `anomaly_models` table, `backend/ml/` pipeline (`pandas`, `scikit-learn`, synthetic generator `backend/ml/synthetic.py`, comparison of robust z-score vs Isolation Forest), JSON model export (< 100 KB), `GET /api/models/anomaly/latest`, on-demand retrain endpoint, `docs/model-evaluation.md`. | None (not started). |
+| **UC8** | Detect Production Anomaly | None. | `alerts` table, shared Python + TypeScript anomaly evaluator with fallback rules and shared JSON test vectors, offline evaluation on save + alert display on worker house card, server evaluation on sync + deduplication by `record_id`, offline e2e test. | None (not started). |
+| **UC9** | Rank Probable Diseases | Symptom checklist (`backend/app/symptoms.py`, `frontend/src/lib/symptoms.ts`). | `backend/ml/conditions.json` (draft KB with empty `reviewed_by` and `DRAFT_NOT_VET_REVIEWED`), shared Python + TypeScript ranking scorer with shared test vectors, safeguard banners (`Ini bukan diagnosis. Hubungi dokter hewan.`, `Draf: belum ditinjau dokter hewan`, urgent mortality banner, anti-dosage test), evaluation in `docs/model-evaluation.md`. | `health_pdf.py` disclaimer says `"Laporan ini berisi pengamatan pekerja kandang, bukan diagnosis..."` — PRD §5 UC9 requires exact phrase `"Ini bukan diagnosis. Hubungi dokter hewan."` on every screen and PDF. |
+| **UC10** | Manage Health Alerts & Follow-up | `backend/app/routers/health.py`, `treatments.py`, `backend/app/health_pdf.py`, `frontend/src/pages/owner/OwnerHealthPage.tsx`, `OwnerHealthDetail.tsx`, `SchedulePage.tsx`, `TreatmentsSection.tsx`, `frontend/src/pages/worker/HealthList.tsx`, `test_health_observations.py`, `test_treatments.py`. | Unified owner inbox combining UC8 anomaly alerts (with UC9 ranked causes) + worker health observations; `alert_followups` & vet-confirmed outcome labels (`cause` / `other` / `false_alarm`) triggering UC7 retraining; PDF updated with alert values, ranked causes & disclaimers; linking treatments from alerts. | None beyond missing alert/follow-up layer. |
+| **UC11** | Ask Farm Assistant | None. | `assistant_logs` table, `POST /api/assistant/ask` (owner only, farm-scoped context retrieval + Gemini with record citations & safety refusal), offline notice & owner chat UI with clickable record citations, 30-question evaluation dataset & runner script. | None (not started). |
+| **UC12** | View Dashboard | `backend/app/routers/reports.py`, `backend/app/reports.py`, `frontend/src/pages/owner/DashboardPage.tsx`, `TrendChart.tsx`, `test_reports.py`, `DashboardPage.test.tsx`, `farm-modules.spec.ts`. | Open anomaly alerts & withdrawal periods panel in dashboard, this week's weather summary, anomaly model version & last training date, redesigned layout per PRD §7.4. | None. |
+| **UC13** | Record Flock Biosecurity Activity | `backend/app/models.py` (`VaccinationSchedule`), `backend/app/routers/vaccinations.py`, `frontend/src/pages/owner/SchedulePage.tsx`, `frontend/src/pages/worker/TodayPanel.tsx`, `test_vaccinations.py`, `TodayPanel.test.tsx`, `vaccinations.test.ts`. | `biosecurity_activities` table (client UUID, farm, house/whole-farm, 9 activity types, datetime, product, notes, optional photo), offline outbox + sync push/pull, worker `"Catat biosekuriti"` screen & list, owner biosecurity history combining vaccinations + activities with `"disinfeksi terakhir N hari lalu"`. | None. |
+| **UC14** | Manage Feed Stock & Batches | `FeedPurchase` model, `backend/app/stock.py`, `backend/app/routers/stock.py`, `frontend/src/pages/owner/FeedSection.tsx`, `StockPage.tsx`, `test_feed.py`, `test_stock.py`. | `feed_batches` table (feed type, supplier, batch/lot number, received date, qty, price, expiry), data migration from `feed_purchases`, per-batch stock & FIFO consumption, `feed_batch_id` on `DailyRecord` + offline batch selector, per-batch weighing/opname UI. | None. |
+| **UI (§7)** | UI/UX Redesign | Working React pages with `frontend/src/index.css` (16px base font, 44px links, top-only nav, laptop-style tables). | Design tokens CSS file (18px base font, 28px number inputs, >=48px targets, 56px primary buttons), bundled font + Lucide icons (no CDN), shared component library (§7.5), bottom tab bar (4 worker / 5 owner) + desktop SideNav, 3-step daily record wizard + success screen, text size setting (Normal / Besar / Sangat besar), axe-core + touch-target + offline-asset Playwright tests, before/after screenshots in `docs/ui/`, `docs/ui/usability-script.md`. | Current base font is 16px (`index.css:20`), touch targets min 44px (`offline-sync.spec.ts:166`), nav is top bar only, uses `window.confirm` instead of `ConfirmSheet`, and uses `"Sinkronkan"` instead of everyday `"Kirim data"`. |
+
+### Risks Identified for Phases 1–8
+1. **Phase U selector & layout churn:** Redesigning all screens (especially 3-step RecordForm, BottomNav/SideNav, ConfirmSheet replacing `window.confirm`, renaming `"Sinkronkan"` / `"Offline"`) will require careful updates to unit & Playwright selectors while preserving all behavior and keeping 360px / 768px / 1280px free of horizontal overflow.
+2. **Phase 1 migration & farm isolation blast radius:** Adding `farm_id` NOT NULL to every table (14+ tables) touches almost every backend query, router, helper (`stock.py`, `reports.py`, `birds.py`, `records.py`, `withdrawal.py`, `health_pdf.py`), and test fixture. Easy to miss a single query without systematic cross-farm tests.
+3. **Phase 1–2–3 Dexie schema upgrades:** Worker IndexedDB is at version 4; adding `feed_batches`, `weather`, `biosecurity`, `notebook_drafts`, `voice_notes`, `anomaly_model`, `alerts` across phases requires clean monotonic Dexie versions (v5, v6, v7, ...) without breaking existing stores.
+4. **Phase 4 Gemini SDK & MediaRecorder in headless/unit tests:** Need to install `google-genai`, verify current SDK API via `gemini-api-docs` MCP before coding, mock client cleanly in pytest, and mock `MediaRecorder` / `getUserMedia` in Vitest/Playwright.
+5. **Phase 5–6 Python/TypeScript parity:** UC8 anomaly detector and UC9 disease ranker must produce identical results in Python and TypeScript; shared JSON fixture vectors in repo tested by both Pytest and Vitest will prevent drift.
+6. **Phase 5 ML dependencies (`pandas`, `scikit-learn`) on Python 3.14:** Verify wheels exist for Python 3.14 (or check `uv add` compatibility early in Phase 5).
+7. **Phase 6 safety safeguards:** Strict requirement that `conditions.json` has zero dosage words (`dosis`, `mg`, `ml`, `per liter`, `gram per`), `reviewed_by` stays empty, and both disclaimers appear on every screen and PDF.
+8. **Git push & Docker runtime:** Verify whether `git push` credentials work non-interactively; ensure Playwright servers shut down cleanly between runs on Windows (ports 8001/4174).
+
+---
+
+## Running Lists
+
+### Decisions without asking
+*(Updated as phases progress)*
+- **Env:** Installed `uv` 0.13.13 locally (`C:\Users\LENOVO\.local\bin`) and Playwright Chromium so all three test suites (`pytest`, `vitest`, `playwright`) can run natively against Docker PostgreSQL.
+
+### Needs me (User action required after overnight run)
+1. Set production `JWT_SECRET` and `GEMINI_API_KEY` + `GEMINI_MODEL` in `backend/.env` (never committed).
+2. Set `REGISTRATION_ENABLED` as needed for demos vs production.
+3. Enter Beneng Bahagia Poultry Farm's real latitude/longitude (`Atur peternakan`) after Phase 1.
+4. Have the farm's veterinarian review `backend/app/symptoms.py` and `backend/ml/conditions.json` (currently `DRAFT_NOT_VET_REVIEWED` with empty `reviewed_by`), then record vet name & date.
+5. Inform supervisor about UC9 safeguards change (ADR 0004).
+6. Collect real farm records + vet-labelled cases for UC7/UC8/UC9 real evaluation (Phase 5 uses synthetic data).
+7. Collect 30 real notebook photos (UC5), 30 voice notes (UC6), and verify 30 assistant questions (UC11) against live Gemini API.
+8. Run usability test (`docs/ui/usability-script.md`) with at least 3 real target users and record findings in `docs/ui/usability-notes.md`.
+9. Provision Linux VPS + domain and deploy with HTTPS (`docker-compose.prod.yml` + Caddy) for real-phone testing.
+
+### Not verified
+*(Updated as phases progress)*
+- Real Gemini API calls (mocked overnight per safety rules).
+- Real Open-Meteo network calls in automated tests (mocked in tests).
+- Real Android phone testing & HTTPS installation (no physical phone/VPS available overnight).
+- Usability / SUS testing with real farm workers and owner.
