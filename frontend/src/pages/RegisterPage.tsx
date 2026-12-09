@@ -48,7 +48,9 @@ export default function RegisterPage() {
     <main className="auth-shell">
       <section className="auth-hero glass-surface" aria-label="Pendaftaran pemilik">
         <span className="eyebrow">UC1 · PENDAFTARAN PEMILIK</span>
-        <h1>Mulai catat peternakan Anda sendiri dalam satu menit.</h1>
+        <h2 style={{ fontSize: 'clamp(28px, 3vw, 42px)', lineHeight: 1.12, letterSpacing: '-0.025em' }}>
+          Mulai catat peternakan Anda sendiri dalam satu menit.
+        </h2>
         <p className="muted">
           Setiap peternakan terpisah datanya secara penuh. Setelah mendaftar, Anda dapat mengatur
           profil peternakan, menambah kandang, dan membuat akun untuk pekerja.

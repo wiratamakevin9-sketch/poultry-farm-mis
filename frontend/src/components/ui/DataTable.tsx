@@ -34,7 +34,12 @@ export function DataTable<T>({
           <div key={rowKey(row)}>{renderMobileCard(row)}</div>
         ))}
       </div>
-      <div className="only-desktop table-scroll">
+      <div
+        className="only-desktop table-scroll"
+        tabIndex={0}
+        role="region"
+        aria-label={caption || 'Tabel data'}
+      >
         <table className="data-table">
           {caption && <caption className="sr-only">{caption}</caption>}
           <thead>

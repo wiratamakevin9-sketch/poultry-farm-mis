@@ -192,6 +192,7 @@ export default function AssistantPage() {
                   key={sample}
                   type="button"
                   className="filter-chip"
+                  style={{ whiteSpace: 'normal', textAlign: 'left', maxWidth: '100%' }}
                   disabled={!online || asking}
                   onClick={() => ask(sample)}
                 >

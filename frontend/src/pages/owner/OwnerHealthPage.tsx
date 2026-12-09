@@ -41,6 +41,20 @@ export default function OwnerHealthPage() {
   const [kindFilter, setKindFilter] = useState<KindFilter>('ALL')
   const [search, setSearch] = useState('')
   const [selected, setSelected] = useState<PreviewSelection | null>(null)
+  const [isDesktop, setIsDesktop] = useState(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(min-width: 1024px)').matches
+      : false,
+  )
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
+    const mq = window.matchMedia('(min-width: 1024px)')
+    const onChange = () => setIsDesktop(mq.matches)
+    onChange()
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [])
 
   useEffect(() => {
     Promise.all([
@@ -222,7 +236,7 @@ export default function OwnerHealthPage() {
           title="Tidak ada peringatan atau laporan terbuka"
           description="Semua peringatan produksi dan laporan kesehatan sudah ditangani."
         />
-      ) : (
+      ) : isDesktop ? (
         <MasterDetail
           list={
             <div className="stack">
@@ -313,6 +327,83 @@ export default function OwnerHealthPage() {
           }
           detail={detailPane}
         />
+      ) : (
+        <div className="stack">
+          {visibleAlerts.length > 0 && (
+            <section className="stack-sm" aria-labelledby="alerts-inbox-heading">
+              <div className="row">
+                <ShieldAlert size={20} aria-hidden />
+                <h2 id="alerts-inbox-heading">
+                  Peringatan produksi &amp; kemungkinan penyebab ({visibleAlerts.length})
+                </h2>
+              </div>
+              {visibleAlerts.map((a) => (
+                <Link
+                  key={a.id}
+                  to={`/pemilik/kesehatan/peringatan/${a.id}`}
+                  className="house-button"
+                >
+                  <span className="stack stack--tight" style={{ gap: 4 }}>
+                    <span className="house-button__name">
+                      <AlertTriangle
+                        size={18}
+                        aria-hidden
+                        style={{ verticalAlign: 'text-bottom', marginRight: 6 }}
+                      />
+                      {a.house_name} · {formatDate(a.record_date)}
+                    </span>
+                    <span>{a.summary}</span>
+                    {a.urgent_notice && (
+                      <strong style={{ color: 'var(--danger-700)' }}>{a.urgent_notice}</strong>
+                    )}
+                    {a.ranked_causes.length > 0 && (
+                      <span className="muted">
+                        Kemungkinan untuk dibahas:{' '}
+                        {a.ranked_causes
+                          .slice(0, 2)
+                          .map((c) => c.name_id)
+                          .join(', ')}
+                      </span>
+                    )}
+                  </span>
+                  <span className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
+                    <Badge tone={a.severity === 'CRITICAL' ? 'bad' : 'warn'}>
+                      {a.status === 'NEW' ? 'Baru' : STATUS_LABELS[a.status]}
+                    </Badge>
+                    <ChevronRight size={20} aria-hidden />
+                  </span>
+                </Link>
+              ))}
+            </section>
+          )}
+
+          {sortedObs.length > 0 && (
+            <section className="stack-sm" aria-labelledby="obs-inbox-heading">
+              <div className="row">
+                <HeartPulse size={20} aria-hidden />
+                <h2 id="obs-inbox-heading">Laporan gejala pekerja ({sortedObs.length})</h2>
+              </div>
+              {sortedObs.map((o) => (
+                <Link key={o.id} to={`/pemilik/kesehatan/${o.id}`} className="house-button">
+                  <span className="stack stack--tight" style={{ gap: 4 }}>
+                    <span className="house-button__name">{o.house_name}</span>
+                    <span className="muted">
+                      {formatDateTime(o.observed_at)} · {o.created_by_name}
+                      {o.affected_count !== null && ` · ±${formatNumber(o.affected_count)} ekor`}
+                    </span>
+                    <span>{symptomText(o.symptoms, o.other_symptoms)}</span>
+                  </span>
+                  <span className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
+                    <Badge tone={TONE[o.status]}>
+                      {o.status === 'NEW' ? 'Baru' : STATUS_LABELS[o.status]}
+                    </Badge>
+                    <ChevronRight size={20} aria-hidden />
+                  </span>
+                </Link>
+              ))}
+            </section>
+          )}
+        </div>
       )}
     </div>
   )

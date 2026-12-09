@@ -499,7 +499,7 @@ export default function DashboardPage() {
 function ReportTable({ rows }: { rows: WeeklyRow[] }) {
   const show = (v: number | null, digits: number) => (v === null ? '–' : formatNumber(v, digits))
   return (
-    <div className="table-scroll">
+    <div className="table-scroll" tabIndex={0} role="region" aria-label="Tabel laporan mingguan">
       <table className="data-table">
         <thead>
           <tr>

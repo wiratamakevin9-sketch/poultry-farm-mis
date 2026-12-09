@@ -40,7 +40,9 @@ export default function LoginPage() {
     <main className="auth-shell">
       <section className="auth-hero glass-surface" aria-label="Tentang aplikasi">
         <span className="eyebrow">SISTEM MANAJEMEN PETERNAKAN</span>
-        <h1>Catat produksi harian, pantau kesehatan, tetap jalan tanpa sinyal.</h1>
+        <h2 style={{ fontSize: 'clamp(28px, 3vw, 42px)', lineHeight: 1.12, letterSpacing: '-0.025em' }}>
+          Catat produksi harian, pantau kesehatan, tetap jalan tanpa sinyal.
+        </h2>
         <p className="muted">
           Dirancang sederhana untuk pekerja kandang dan pemilik peternakan ayam petelur. Data
           tersimpan aman di HP lalu terkirim otomatis begitu sinyal kembali.

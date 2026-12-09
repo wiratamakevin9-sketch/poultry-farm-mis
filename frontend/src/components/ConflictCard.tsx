@@ -117,7 +117,7 @@ export default function ConflictCard({
         <span className="muted">{REASON[conflict.reason]}</span>
       </div>
 
-      <div className="table-scroll">
+      <div className="table-scroll" tabIndex={0} role="region" aria-label="Perbandingan data bentrok">
         <table className="data-table">
           <thead>
             <tr>
