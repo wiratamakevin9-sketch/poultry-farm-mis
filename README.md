@@ -49,12 +49,12 @@ with Google Antigravity are in [`docs/antigravity-prompts.md`](docs/antigravity-
 
 ## Tech stack
 
-| Part | Technology |
-|---|---|
+| Part     | Technology                                                                                                 |
+| -------- | ---------------------------------------------------------------------------------------------------------- |
 | Frontend | React + TypeScript + Vite, installable PWA (vite-plugin-pwa / Workbox), React Router, Dexie.js (IndexedDB) |
-| Backend | Python 3.13, FastAPI, SQLAlchemy 2, Alembic, Pydantic v2, JWT, argon2 password hashing |
-| Database | PostgreSQL 16 |
-| Tests | Pytest, Vitest + React Testing Library, Playwright |
+| Backend  | Python 3.13, FastAPI, SQLAlchemy 2, Alembic, Pydantic v2, JWT, argon2 password hashing                     |
+| Database | PostgreSQL 16                                                                                              |
+| Tests    | Pytest, Vitest + React Testing Library, Playwright                                                         |
 
 ## Run with Docker Compose
 
@@ -67,11 +67,11 @@ docker compose up --build
 Before the first run, copy `backend/.env.example` to `backend/.env` (keys and secrets go
 there; it is not committed). The app also runs without it, with development defaults.
 
-| What | URL |
-|---|---|
-| App (PWA) | http://localhost:5173 |
-| API | http://localhost:8000/api/health |
-| API docs (Swagger) | http://localhost:8000/docs |
+| What               | URL                              |
+| ------------------ | -------------------------------- |
+| App (PWA)          | http://localhost:5173            |
+| API                | http://localhost:8000/api/health |
+| API docs (Swagger) | http://localhost:8000/docs       |
 
 On start, the backend applies the database migrations and, because
 `SEED_DEV_DATA=1` is set in `docker-compose.yml`, creates the test accounts and four
@@ -86,9 +86,9 @@ to also delete the database and photo volumes).
 
 ### Test accounts
 
-| Role | Username | Password |
-|---|---|---|
-| Owner (Pemilik) | `pemilik` | `pemilik123` |
+| Role             | Username   | Password     |
+| ---------------- | ---------- | ------------ |
+| Owner (Pemilik)  | `pemilik`  | `pemilik123` |
 | Worker (Pekerja) | `pekerja1` | `pekerja123` |
 | Worker (Pekerja) | `pekerja2` | `pekerja123` |
 
@@ -155,9 +155,9 @@ production build on port 4174. If Playwright has no browser yet, run
 3. Log in as `pekerja1` / `pekerja123` **while online**. Wait until the house list
    appears; the status bar says **Online** and **Semua data terkirim**.
 4. In DevTools, open **Application → Service workers** and check that `sw.js` is
-   *activated and running*.
+   _activated and running_.
 5. Go offline: in the **Network** tab, set the throttling menu to **Offline** (or tick
-   *Offline* under Application → Service workers).
+   _Offline_ under Application → Service workers).
 6. Reload the page. The app still opens, and the status bar says **Offline**.
 7. Tap **Kandang 1**, fill in the form and press **Simpan**. Do the same for
    **Kandang 2**. The status bar shows **2 data menunggu dikirim**, and the houses
@@ -222,13 +222,13 @@ docker-compose.yml
 
 Key places in the code:
 
-| Topic | Where |
-|---|---|
-| Validation rules (same rules on both sides) | `backend/app/validation.py`, `frontend/src/lib/validation.ts` |
-| Sync API (push, pull) | `backend/app/routers/sync.py` |
-| Conflict handling | `backend/app/routers/conflicts.py`, `docs/decisions/0001-sync-conflict-resolution.md` |
-| Offline storage and outbox | `frontend/src/db/` |
-| Sync engine and triggers | `frontend/src/sync/` |
+| Topic                                       | Where                                                                                 |
+| ------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Validation rules (same rules on both sides) | `backend/app/validation.py`, `frontend/src/lib/validation.ts`                         |
+| Sync API (push, pull)                       | `backend/app/routers/sync.py`                                                         |
+| Conflict handling                           | `backend/app/routers/conflicts.py`, `docs/decisions/0001-sync-conflict-resolution.md` |
+| Offline storage and outbox                  | `frontend/src/db/`                                                                    |
+| Sync engine and triggers                    | `frontend/src/sync/`                                                                  |
 
 ## Indicators
 
@@ -240,4 +240,4 @@ Key places in the code:
 - **Mortality** = dead birds ÷ birds at the start of the week × 100
 
 The dashboard and its exports use weeks starting on Monday (farm time, WITA), and count
-all eggs laid (good, cracked, dirty and rejected) for HDP and FCR.
+all eggs laid (good, cracked, dirty and rejected) for HDP and FCR..
