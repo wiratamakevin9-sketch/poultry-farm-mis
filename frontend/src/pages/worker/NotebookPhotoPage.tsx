@@ -4,7 +4,17 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../../api/client'
 import PhotoPicker from '../../components/PhotoPicker'
-import { Badge, Banner, Button, Card, EmptyState, PageHeader, Select } from '../../components/ui'
+import {
+  Badge,
+  Banner,
+  Button,
+  Card,
+  EmptyState,
+  GlassCard,
+  PageHeader,
+  Select,
+  StickyPanel,
+} from '../../components/ui'
 import type { LocalNotebookUpload, NotebookDraftRecord } from '../../db/db'
 import { farmDate } from '../../lib/farmDate'
 import { formatDateTime } from '../../lib/format'
@@ -24,12 +34,12 @@ function FieldChip({
   const lowConf = confidence != null && confidence < 0.7
   return (
     <div
-      className="row-between"
+      className="row--between"
       style={{
-        padding: '8px 12px',
-        borderRadius: 10,
-        background: missing || lowConf ? 'var(--color-warning-bg)' : 'var(--color-primary-soft)',
-        border: `1px solid ${missing || lowConf ? 'var(--color-warning-border)' : 'var(--color-border)'}`,
+        padding: '10px 14px',
+        borderRadius: 'var(--radius-sm)',
+        background: missing || lowConf ? 'var(--warn-50)' : 'var(--green-50)',
+        border: `1px solid ${missing || lowConf ? 'var(--warn-200)' : 'var(--border-subtle)'}`,
       }}
     >
       <span>{label}</span>
@@ -83,7 +93,8 @@ export default function NotebookPhotoPage() {
     const targetHouseId =
       selectedHouse[key] || draft.house_id || houses.find((h) => h.active_flock)?.id || ''
     if (!targetHouseId) return
-    const targetDate = draft.date && /^\d{4}-\d{2}-\d{2}$/.test(draft.date) ? draft.date : farmDate()
+    const targetDate =
+      draft.date && /^\d{4}-\d{2}-\d{2}$/.test(draft.date) ? draft.date : farmDate()
     navigate(`/catat/${targetHouseId}/${targetDate}`, {
       state: {
         prefill: {
@@ -102,9 +113,21 @@ export default function NotebookPhotoPage() {
     })
   }
 
+  const captureAside = (
+    <GlassCard stack>
+      <span className="eyebrow">AMBIL FOTO</span>
+      <h2>Ambil foto halaman buku</h2>
+      <PhotoPicker label="Foto buku catatan" onPhoto={queuePhoto} />
+      <p className="muted">
+        Tidak ada angka yang disimpan otomatis ke catatan harian sebelum Anda menekan tombol Simpan.
+      </p>
+    </GlassCard>
+  )
+
   return (
     <div className="stack">
       <PageHeader
+        eyebrow="UC5 · DIGITALISASI CATATAN"
         title="Foto buku catatan"
         subtitle="Ambil foto halaman buku catatan. Angka yang terbaca wajib diperiksa dulu sebelum disimpan."
         backTo="/"
@@ -123,130 +146,154 @@ export default function NotebookPhotoPage() {
         </Banner>
       )}
 
-      <Card stack>
-        <h2 style={{ margin: 0 }}>Ambil foto halaman buku</h2>
-        <PhotoPicker label="Foto buku catatan" onPhoto={queuePhoto} />
-        <p className="muted" style={{ margin: 0 }}>
-          Tidak ada angka yang disimpan otomatis ke catatan harian sebelum Anda menekan tombol
-          Simpan.
-        </p>
-      </Card>
+      <StickyPanel aside={captureAside}>
+        <section className="stack-sm" aria-labelledby="notebook-queue-heading">
+          <div className="row--between">
+            <h2 id="notebook-queue-heading">Antrean &amp; hasil baca</h2>
+            {sync.online && (
+              <Button
+                variant="secondary"
+                icon={<RefreshCw size={18} aria-hidden />}
+                onClick={() => sync.sync()}
+                disabled={sync.syncing}
+              >
+                Cek hasil
+              </Button>
+            )}
+          </div>
 
-      <section className="stack-sm" aria-labelledby="notebook-queue-heading">
-        <div className="row-between">
-          <h2 id="notebook-queue-heading" style={{ margin: 0 }}>
-            Antrean &amp; hasil baca
-          </h2>
-          {sync.online && (
-            <Button
-              variant="secondary"
-              icon={<RefreshCw size={18} aria-hidden />}
-              onClick={() => sync.sync()}
-              disabled={sync.syncing}
-            >
-              Cek hasil
-            </Button>
-          )}
-        </div>
+          {uploads.length === 0 ? (
+            <EmptyState
+              icon={<BookOpen size={28} aria-hidden />}
+              title="Belum ada foto buku catatan"
+              description="Ambil foto buku catatan di panel sebelah. Bisa dipakai saat tidak ada sinyal."
+            />
+          ) : (
+            uploads.map((item) => (
+              <Card key={item.id} stack>
+                <div className="row--between">
+                  <strong>Foto {formatDateTime(item.taken_at)}</strong>
+                  {item.status === 'confirmed' ? (
+                    <Badge tone="ok" icon={<CheckCircle2 size={14} aria-hidden />}>
+                      Sudah disimpan
+                    </Badge>
+                  ) : item.status === 'extracted' ? (
+                    <Badge tone="info">Perlu diperiksa</Badge>
+                  ) : item.status === 'failed' ? (
+                    <Badge tone="bad" icon={<AlertTriangle size={14} aria-hidden />}>
+                      Gagal
+                    </Badge>
+                  ) : (
+                    <Badge tone="warn" icon={<Clock size={14} aria-hidden />}>
+                      Menunggu dibaca
+                    </Badge>
+                  )}
+                </div>
 
-        {uploads.length === 0 ? (
-          <EmptyState
-            icon={<BookOpen size={28} aria-hidden />}
-            title="Belum ada foto buku catatan"
-            description="Ambil foto buku catatan di atas. Bisa dipakai saat tidak ada sinyal."
-          />
-        ) : (
-          uploads.map((item) => (
-            <Card key={item.id} stack>
-              <div className="row-between">
-                <strong>Foto {formatDateTime(item.taken_at)}</strong>
-                {item.status === 'confirmed' ? (
-                  <Badge tone="ok" icon={<CheckCircle2 size={14} aria-hidden />}>
-                    Sudah disimpan
-                  </Badge>
-                ) : item.status === 'extracted' ? (
-                  <Badge tone="info">Perlu diperiksa</Badge>
-                ) : item.status === 'failed' ? (
-                  <Badge tone="bad" icon={<AlertTriangle size={14} aria-hidden />}>
-                    Gagal
-                  </Badge>
-                ) : (
-                  <Badge tone="warn" icon={<Clock size={14} aria-hidden />}>
-                    Menunggu dibaca
-                  </Badge>
+                {item.error && <Banner tone="warning">{item.error}</Banner>}
+
+                {item.status === 'extracted' && item.drafts.length === 0 && (
+                  <Banner tone="warning">
+                    Tidak ada angka yang terbaca dari foto ini. Coba foto ulang di tempat lebih
+                    terang.
+                  </Banner>
                 )}
-              </div>
 
-              {item.error && <Banner tone="warning">{item.error}</Banner>}
-
-              {item.status === 'extracted' && item.drafts.length === 0 && (
-                <Banner tone="warning">
-                  Tidak ada angka yang terbaca dari foto ini. Coba foto ulang di tempat lebih
-                  terang.
-                </Banner>
-              )}
-
-              {item.drafts.map((draft, idx) => {
-                const key = `${item.id}-${idx}`
-                const chosenHouse =
-                  selectedHouse[key] ?? draft.house_id ?? houses.find((h) => h.active_flock)?.id ?? ''
-                const conf = draft.confidence ?? {}
-                return (
-                  <div key={key} className="stack-sm" style={{ borderTop: '1px solid var(--color-border)', paddingTop: 12 }}>
-                    <div className="row-between">
-                      <strong>Draf #{idx + 1}</strong>
-                      <span className="muted">{draft.date ?? 'Tanggal hari ini'}</span>
+                {item.drafts.map((draft, idx) => {
+                  const key = `${item.id}-${idx}`
+                  const chosenHouse =
+                    selectedHouse[key] ??
+                    draft.house_id ??
+                    houses.find((h) => h.active_flock)?.id ??
+                    ''
+                  const conf = draft.confidence ?? {}
+                  return (
+                    <div
+                      key={key}
+                      className="stack-sm"
+                      style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: 14 }}
+                    >
+                      <div className="row--between">
+                        <strong>Draf #{idx + 1}</strong>
+                        <span className="muted">{draft.date ?? 'Tanggal hari ini'}</span>
+                      </div>
+                      <Select
+                        id={`draft-house-${key}`}
+                        label="Kandang tujuan"
+                        value={chosenHouse}
+                        onChange={(e) =>
+                          setSelectedHouse((prev) => ({ ...prev, [key]: e.target.value }))
+                        }
+                      >
+                        <option value="">Pilih kandang…</option>
+                        {houses
+                          .filter((h) => h.active_flock)
+                          .map((h) => (
+                            <option key={h.id} value={h.id}>
+                              {h.name}
+                            </option>
+                          ))}
+                      </Select>
+                      <div className="grid-2">
+                        <FieldChip
+                          label="Telur bagus"
+                          value={draft.eggs_good}
+                          confidence={conf.eggs_good}
+                        />
+                        <FieldChip
+                          label="Telur retak"
+                          value={draft.eggs_cracked}
+                          confidence={conf.eggs_cracked}
+                        />
+                        <FieldChip
+                          label="Telur kotor"
+                          value={draft.eggs_dirty}
+                          confidence={conf.eggs_dirty}
+                        />
+                        <FieldChip
+                          label="Telur afkir"
+                          value={draft.eggs_rejected}
+                          confidence={conf.eggs_rejected}
+                        />
+                        <FieldChip
+                          label="Pakan (kg)"
+                          value={draft.feed_kg}
+                          confidence={conf.feed_kg}
+                        />
+                        <FieldChip label="Ayam mati" value={draft.dead} confidence={conf.dead} />
+                        <FieldChip
+                          label="Ayam afkir"
+                          value={draft.culled}
+                          confidence={conf.culled}
+                        />
+                      </div>
+                      {draft.notes && <div className="muted">Catatan: {draft.notes}</div>}
+                      <Button
+                        size="lg"
+                        fullWidth
+                        disabled={!chosenHouse}
+                        onClick={() => openDraftForConfirmation(item.id, idx, draft)}
+                      >
+                        Periksa &amp; Simpan ke Catatan Harian
+                      </Button>
                     </div>
-                    <Select
-                      id={`draft-house-${key}`}
-                      label="Kandang tujuan"
-                      value={chosenHouse}
-                      onChange={(e) =>
-                        setSelectedHouse((prev) => ({ ...prev, [key]: e.target.value }))
-                      }
-                    >
-                      <option value="">Pilih kandang…</option>
-                      {houses
-                        .filter((h) => h.active_flock)
-                        .map((h) => (
-                          <option key={h.id} value={h.id}>
-                            {h.name}
-                          </option>
-                        ))}
-                    </Select>
-                    <FieldChip label="Telur bagus" value={draft.eggs_good} confidence={conf.eggs_good} />
-                    <FieldChip label="Telur retak" value={draft.eggs_cracked} confidence={conf.eggs_cracked} />
-                    <FieldChip label="Telur kotor" value={draft.eggs_dirty} confidence={conf.eggs_dirty} />
-                    <FieldChip label="Telur afkir" value={draft.eggs_rejected} confidence={conf.eggs_rejected} />
-                    <FieldChip label="Pakan (kg)" value={draft.feed_kg} confidence={conf.feed_kg} />
-                    <FieldChip label="Ayam mati" value={draft.dead} confidence={conf.dead} />
-                    <FieldChip label="Ayam afkir" value={draft.culled} confidence={conf.culled} />
-                    {draft.notes && <div className="muted">Catatan: {draft.notes}</div>}
-                    <Button
-                      size="lg"
-                      fullWidth
-                      disabled={!chosenHouse}
-                      onClick={() => openDraftForConfirmation(item.id, idx, draft)}
-                    >
-                      Periksa &amp; Simpan ke Catatan Harian
-                    </Button>
-                  </div>
-                )
-              })}
+                  )
+                })}
 
-              {item.status !== 'confirmed' && (
-                <Button
-                  variant="ghost"
-                  icon={<Trash2 size={18} aria-hidden />}
-                  onClick={() => db.notebookUploads.delete(item.id)}
-                >
-                  Hapus dari antrean
-                </Button>
-              )}
-            </Card>
-          ))
-        )}
-      </section>
+                {item.status !== 'confirmed' && (
+                  <Button
+                    variant="ghost"
+                    icon={<Trash2 size={18} aria-hidden />}
+                    onClick={() => db.notebookUploads.delete(item.id)}
+                  >
+                    Hapus dari antrean
+                  </Button>
+                )}
+              </Card>
+            ))
+          )}
+        </section>
+      </StickyPanel>
     </div>
   )
 }

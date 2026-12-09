@@ -4,6 +4,7 @@ import type { Conflict, RecordValues } from '../db/db'
 import { formatDate, formatNumber } from '../lib/format'
 import { validateRecord, type RecordForm } from '../lib/validation'
 import NumberField from './NumberField'
+import { Banner, Button, Card } from './ui'
 
 export type Resolution = 'KEEP_SERVER' | 'TAKE_DEVICE' | 'MERGED'
 
@@ -61,8 +62,8 @@ interface Props {
   conflict: Conflict
   /** Live birds at the start of the day; null if unknown (the server still checks). */
   liveBirds: number | null
-  deviceLabel: string // column header, e.g. "Data saya"
-  takeLabel: string // button that keeps the device copy, e.g. "Pakai data saya"
+  deviceLabel: string
+  takeLabel: string
   lockedMessage: string
   onResolve: (resolution: Resolution, values?: RecordValues) => Promise<void>
 }
@@ -81,8 +82,6 @@ export default function ConflictCard({
   const [merging, setMerging] = useState(false)
   const [form, setForm] = useState<RecordForm>(() => toForm(conflict.device_payload))
 
-  // The date window is not checked here: who may resolve, and when, is decided by the
-  // server (can_resolve).
   const check = validateRecord(
     form,
     liveBirds ?? Number.MAX_SAFE_INTEGER,
@@ -110,16 +109,16 @@ export default function ConflictCard({
   }
 
   return (
-    <section className="card stack">
+    <Card stack>
       <div>
-        <h2 style={{ marginBottom: 0 }}>
+        <h2>
           {conflict.house_name} · {formatDate(conflict.record_date)}
         </h2>
         <span className="muted">{REASON[conflict.reason]}</span>
       </div>
 
-      <div className="table-wrap">
-        <table className="compare">
+      <div className="table-scroll">
+        <table className="data-table">
           <thead>
             <tr>
               <th>Isian</th>
@@ -135,8 +134,18 @@ export default function ConflictCard({
               return (
                 <tr key={key}>
                   <td>{label}</td>
-                  <td className={`num ${differs ? 'diff' : ''}`}>{server}</td>
-                  <td className={`num ${differs ? 'diff' : ''}`}>{device}</td>
+                  <td
+                    className={`num ${differs ? 'diff' : ''}`}
+                    style={differs ? { fontWeight: 700, color: 'var(--warn-700)' } : undefined}
+                  >
+                    {server}
+                  </td>
+                  <td
+                    className={`num ${differs ? 'diff' : ''}`}
+                    style={differs ? { fontWeight: 700, color: 'var(--green-800)' } : undefined}
+                  >
+                    {device}
+                  </td>
                 </tr>
               )
             })}
@@ -144,51 +153,49 @@ export default function ConflictCard({
         </table>
       </div>
 
-      {error && (
-        <div className="alert" role="alert">
-          {error}
-        </div>
-      )}
+      {error && <Banner tone="error">{error}</Banner>}
 
       {!conflict.can_resolve ? (
-        <div className="alert warning">{lockedMessage}</div>
+        <Banner tone="warning">{lockedMessage}</Banner>
       ) : merging ? (
         <form className="stack" onSubmit={submitMerge} noValidate>
           <h3>Gabungkan: isi angka yang benar</h3>
-          {MERGE_FIELDS.map((key) => (
-            <NumberField
-              key={key}
-              id={`${conflict.id}-${key}`}
-              label={FIELDS.find((f) => f.key === key)!.label}
-              decimal={key === 'feed_kg' || key === 'water_liters'}
-              optional={key === 'water_liters'}
-              value={form[key]}
-              onChange={(value) => setForm((f) => ({ ...f, [key]: value }))}
-              error={check.errors[key]}
-            />
-          ))}
+          <div className="grid-2">
+            {MERGE_FIELDS.map((key) => (
+              <NumberField
+                key={key}
+                id={`${conflict.id}-${key}`}
+                label={FIELDS.find((f) => f.key === key)!.label}
+                decimal={key === 'feed_kg' || key === 'water_liters'}
+                optional={key === 'water_liters'}
+                value={form[key]}
+                onChange={(value) => setForm((f) => ({ ...f, [key]: value }))}
+                error={check.errors[key]}
+              />
+            ))}
+          </div>
           <div className="row">
-            <button type="submit" disabled={busy || !check.values}>
+            <Button type="submit" disabled={busy || !check.values}>
               Simpan gabungan
-            </button>
-            <button type="button" className="secondary" onClick={() => setMerging(false)}>
+            </Button>
+            <Button type="button" variant="secondary" onClick={() => setMerging(false)}>
               Batal
-            </button>
+            </Button>
           </div>
         </form>
       ) : (
-        <div className="stack">
-          <button disabled={busy} onClick={() => run('KEEP_SERVER')}>
+        <div className="stack-sm">
+          <Button fullWidth disabled={busy} onClick={() => run('KEEP_SERVER')}>
             Pakai data di server
-          </button>
-          <button className="secondary" disabled={busy} onClick={() => run('TAKE_DEVICE')}>
+          </Button>
+          <Button fullWidth variant="secondary" disabled={busy} onClick={() => run('TAKE_DEVICE')}>
             {takeLabel}
-          </button>
-          <button className="secondary" disabled={busy} onClick={() => setMerging(true)}>
+          </Button>
+          <Button fullWidth variant="secondary" disabled={busy} onClick={() => setMerging(true)}>
             Gabungkan…
-          </button>
+          </Button>
         </div>
       )}
-    </section>
+    </Card>
   )
 }

@@ -9,7 +9,14 @@ import {
   ShieldCheck,
 } from 'lucide-react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { Badge, Banner, EmptyState, type BadgeTone } from '../../components/ui'
+import {
+  Badge,
+  Banner,
+  EmptyState,
+  GlassCard,
+  StickyPanel,
+  type BadgeTone,
+} from '../../components/ui'
 import type { LocalRecord } from '../../db/db'
 import { addDays, farmDate } from '../../lib/farmDate'
 import { formatDate, formatNumber } from '../../lib/format'
@@ -50,34 +57,12 @@ export default function WorkerHome() {
   const alertByHouse = new Map(dayAlerts.map((a) => [a.house_id, a]))
   const firstActive = houses?.find((h) => h.active_flock)
 
-  return (
-    <div className="stack">
-      <div>
-        <h1 style={{ marginBottom: 4 }}>Halo, {user.full_name}</h1>
-        <p className="muted" style={{ margin: 0 }}>
-          Pilih kegiatan atau ketuk kandang di bawah untuk mencatat data harian.
-        </p>
-      </div>
-
-      {saved && (
-        <Banner tone="success">
-          Data {saved} tersimpan di HP.{' '}
-          {sync.online ? 'Sedang dikirim ke server.' : 'Akan dikirim saat ada sinyal.'}
-        </Banner>
-      )}
-      {sync.error && <Banner tone="error">{sync.error}</Banner>}
-      {sync.conflicts > 0 && (
-        <Banner tone="warning">
-          Ada {sync.conflicts} data yang bentrok dengan pekerja lain.{' '}
-          <Link className="tap-link" to="/konflik">
-            Selesaikan sekarang
-          </Link>
-        </Banner>
-      )}
-
+  const quickActionsAside = (
+    <>
       <TodayPanel />
-
-      <section aria-label="Menu cepat">
+      <GlassCard stack aria-label="Menu cepat">
+        <span className="eyebrow">AKSI CEPAT</span>
+        <h2>Kegiatan kandang</h2>
         <div className="action-grid">
           <button
             type="button"
@@ -123,75 +108,121 @@ export default function WorkerHome() {
             </Link>
           )}
         </div>
-      </section>
+      </GlassCard>
+    </>
+  )
 
-      <section>
-        <h2>Kandang</h2>
-        <div className="segmented" role="group" aria-label="Pilih tanggal">
-          <button type="button" aria-pressed={day === today} onClick={() => setParams({})}>
-            <span>Hari ini</span>
-            <small>{formatDate(today)}</small>
-          </button>
-          <button
-            type="button"
-            aria-pressed={day === yesterday}
-            onClick={() => setParams({ tanggal: 'kemarin' })}
-          >
-            <span>Kemarin</span>
-            <small>{formatDate(yesterday)}</small>
-          </button>
+  return (
+    <div className="stack">
+      <GlassCard className="hero-card">
+        <div className="stack-sm" style={{ gap: 6 }}>
+          <span className="eyebrow">BERANDA PEKERJA · {formatDate(today)}</span>
+          <h1>Halo, {user.full_name}</h1>
+          <p className="muted">
+            Pilih kegiatan atau ketuk kandang di bawah untuk mencatat data harian.
+          </p>
         </div>
+        <div className="row">
+          <Badge tone={sync.online ? 'ok' : 'warn'}>
+            {sync.online ? 'Terhubung' : 'Mode offline'}
+          </Badge>
+          {sync.pending > 0 && <Badge tone="warn">{sync.pending} menunggu kirim</Badge>}
+        </div>
+      </GlassCard>
 
-        {houses && houses.length === 0 && (
-          <EmptyState
-            title="Daftar kandang belum ada di HP ini"
-            description="Sambungkan ke internet sekali, lalu tekan tombol Kirim data di atas."
-          />
-        )}
+      {saved && (
+        <Banner tone="success">
+          Data {saved} tersimpan di HP.{' '}
+          {sync.online ? 'Sedang dikirim ke server.' : 'Akan dikirim saat ada sinyal.'}
+        </Banner>
+      )}
+      {sync.error && <Banner tone="error">{sync.error}</Banner>}
+      {sync.conflicts > 0 && (
+        <Banner tone="warning">
+          Ada {sync.conflicts} data yang bentrok dengan pekerja lain.{' '}
+          <Link className="tap-link" to="/konflik">
+            Selesaikan sekarang
+          </Link>
+        </Banner>
+      )}
 
-        {houses?.map((house) => {
-          const record = byHouse.get(house.id)
-          const alert = alertByHouse.get(house.id)
-          const status = record ? STATUS[record.sync_status] : null
-          const flock = house.active_flock
-          return (
-            <button
-              key={house.id}
-              type="button"
-              className="house-button"
-              disabled={!flock}
-              onClick={() => navigate(`/catat/${house.id}/${day}`)}
-            >
-              <span className="stack stack--tight" style={{ gap: 4 }}>
-                <span className="house-button__name">{house.name}</span>
-                <span className="muted">
-                  {flock
-                    ? `${formatNumber(flock.live_birds)} ekor hidup`
-                    : 'Belum ada flock aktif'}
-                </span>
-                {house.withdrawal_until && (
-                  <Badge tone="bad">
-                    Masa henti obat s/d {formatDate(house.withdrawal_until)}
-                  </Badge>
-                )}
-                {alert && (
-                  <Badge tone={alert.severity === 'CRITICAL' ? 'bad' : 'warn'}>
-                    Peringatan: {alert.summary}
-                  </Badge>
-                )}
-              </span>
-              <span className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
-                {status ? (
-                  <Badge tone={status.tone}>{status.text}</Badge>
-                ) : (
-                  flock && <Badge tone="neutral">Belum diisi</Badge>
-                )}
-                <ChevronRight size={20} aria-hidden />
-              </span>
+      <StickyPanel aside={quickActionsAside}>
+        <section className="stack-sm">
+          <div className="row--between">
+            <div>
+              <span className="eyebrow">DAFTAR KANDANG</span>
+              <h2>Kandang</h2>
+            </div>
+          </div>
+
+          <div className="segmented" role="group" aria-label="Pilih tanggal">
+            <button type="button" aria-pressed={day === today} onClick={() => setParams({})}>
+              <span>Hari ini</span>
+              <small>{formatDate(today)}</small>
             </button>
-          )
-        })}
-      </section>
+            <button
+              type="button"
+              aria-pressed={day === yesterday}
+              onClick={() => setParams({ tanggal: 'kemarin' })}
+            >
+              <span>Kemarin</span>
+              <small>{formatDate(yesterday)}</small>
+            </button>
+          </div>
+
+          {houses && houses.length === 0 && (
+            <EmptyState
+              title="Daftar kandang belum ada di HP ini"
+              description="Sambungkan ke internet sekali, lalu tekan tombol Kirim data di atas."
+            />
+          )}
+
+          <div className="stack-sm">
+            {houses?.map((house) => {
+              const record = byHouse.get(house.id)
+              const alert = alertByHouse.get(house.id)
+              const status = record ? STATUS[record.sync_status] : null
+              const flock = house.active_flock
+              return (
+                <button
+                  key={house.id}
+                  type="button"
+                  className="house-button"
+                  disabled={!flock}
+                  onClick={() => navigate(`/catat/${house.id}/${day}`)}
+                >
+                  <span className="stack stack--tight" style={{ gap: 4 }}>
+                    <span className="house-button__name">{house.name}</span>
+                    <span className="muted">
+                      {flock
+                        ? `${formatNumber(flock.live_birds)} ekor hidup`
+                        : 'Belum ada flock aktif'}
+                    </span>
+                    {house.withdrawal_until && (
+                      <Badge tone="bad">
+                        Masa henti obat s/d {formatDate(house.withdrawal_until)}
+                      </Badge>
+                    )}
+                    {alert && (
+                      <Badge tone={alert.severity === 'CRITICAL' ? 'bad' : 'warn'}>
+                        Peringatan: {alert.summary}
+                      </Badge>
+                    )}
+                  </span>
+                  <span className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
+                    {status ? (
+                      <Badge tone={status.tone}>{status.text}</Badge>
+                    ) : (
+                      flock && <Badge tone="neutral">Belum diisi</Badge>
+                    )}
+                    <ChevronRight size={20} aria-hidden />
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+        </section>
+      </StickyPanel>
     </div>
   )
 }

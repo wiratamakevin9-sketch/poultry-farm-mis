@@ -13,7 +13,17 @@ import {
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../../api/client'
-import { Badge, Banner, Button, Card, EmptyState, PageHeader, Select } from '../../components/ui'
+import {
+  Badge,
+  Banner,
+  Button,
+  Card,
+  EmptyState,
+  GlassCard,
+  PageHeader,
+  Select,
+  StickyPanel,
+} from '../../components/ui'
 import type { LocalVoiceNote } from '../../db/db'
 import { farmDate } from '../../lib/farmDate'
 import { formatDateTime } from '../../lib/format'
@@ -72,7 +82,11 @@ export default function VoiceNotePage() {
 
   async function startRecording() {
     setMicError(null)
-    if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+    if (
+      !window.isSecureContext ||
+      !navigator.mediaDevices?.getUserMedia ||
+      typeof MediaRecorder === 'undefined'
+    ) {
       setMicError(
         'Rekam suara membutuhkan koneksi aman (HTTPS atau localhost) dan izin mikrofon browser.',
       )
@@ -168,9 +182,56 @@ export default function VoiceNotePage() {
     })
   }
 
+  const recorderAside = (
+    <GlassCard stack>
+      <span className="eyebrow">REKAM SUARA</span>
+      <h2>Perekam baru</h2>
+      <Select
+        id="voice-house"
+        label="Kandang (opsional)"
+        value={houseId}
+        onChange={(e) => setHouseId(e.target.value)}
+      >
+        <option value="">Sebutkan di rekaman…</option>
+        {houses.map((h) => (
+          <option key={h.id} value={h.id}>
+            {h.name}
+          </option>
+        ))}
+      </Select>
+
+      {recording ? (
+        <div className="stack-sm">
+          <Banner tone="warning">
+            Sedang merekam… {elapsed} / {MAX_SECONDS} detik
+          </Banner>
+          <Button
+            variant="danger-solid"
+            size="lg"
+            fullWidth
+            icon={<Square size={22} aria-hidden />}
+            onClick={stopRecording}
+          >
+            Selesai merekam
+          </Button>
+        </div>
+      ) : (
+        <Button
+          size="lg"
+          fullWidth
+          icon={<Mic size={22} aria-hidden />}
+          onClick={startRecording}
+        >
+          Mulai rekam suara
+        </Button>
+      )}
+    </GlassCard>
+  )
+
   return (
     <div className="stack">
       <PageHeader
+        eyebrow="UC6 · CATATAN SUARA"
         title="Catatan suara"
         subtitle="Rekam suara maksimal 2 menit. Hasil salinan dan angka harus diperiksa dulu sebelum disimpan."
         backTo="/"
@@ -190,155 +251,114 @@ export default function VoiceNotePage() {
       )}
       {micError && <Banner tone="error">{micError}</Banner>}
 
-      <Card stack>
-        <Select
-          id="voice-house"
-          label="Kandang (opsional)"
-          value={houseId}
-          onChange={(e) => setHouseId(e.target.value)}
-        >
-          <option value="">Sebutkan di rekaman…</option>
-          {houses.map((h) => (
-            <option key={h.id} value={h.id}>
-              {h.name}
-            </option>
-          ))}
-        </Select>
-
-        {recording ? (
-          <div className="stack-sm">
-            <Banner tone="warning">
-              Sedang merekam… {elapsed} / {MAX_SECONDS} detik
-            </Banner>
-            <Button
-              variant="danger-solid"
-              size="lg"
-              fullWidth
-              icon={<Square size={22} aria-hidden />}
-              onClick={stopRecording}
-            >
-              Selesai merekam
-            </Button>
+      <StickyPanel aside={recorderAside}>
+        <section className="stack-sm" aria-labelledby="voice-list-heading">
+          <div className="row--between">
+            <h2 id="voice-list-heading">Daftar rekaman suara</h2>
+            {sync.online && (
+              <Button
+                variant="secondary"
+                icon={<RefreshCw size={18} aria-hidden />}
+                onClick={() => sync.sync()}
+                disabled={sync.syncing}
+              >
+                Cek hasil
+              </Button>
+            )}
           </div>
-        ) : (
-          <Button
-            size="lg"
-            fullWidth
-            icon={<Mic size={22} aria-hidden />}
-            onClick={startRecording}
-          >
-            Mulai rekam suara
-          </Button>
-        )}
-      </Card>
 
-      <section className="stack-sm" aria-labelledby="voice-list-heading">
-        <div className="row-between">
-          <h2 id="voice-list-heading" style={{ margin: 0 }}>
-            Daftar rekaman suara
-          </h2>
-          {sync.online && (
-            <Button
-              variant="secondary"
-              icon={<RefreshCw size={18} aria-hidden />}
-              onClick={() => sync.sync()}
-              disabled={sync.syncing}
-            >
-              Cek hasil
-            </Button>
-          )}
-        </div>
-
-        {notes.length === 0 ? (
-          <EmptyState
-            icon={<Mic size={28} aria-hidden />}
-            title="Belum ada catatan suara"
-            description="Tekan 'Mulai rekam suara' untuk melaporkan jumlah telur, pakan, atau kondisi ayam dengan suara."
-          />
-        ) : (
-          notes.map((note) => (
-            <Card key={note.id} stack>
-              <div className="row-between">
-                <strong>
-                  Rekaman {formatDateTime(note.recorded_at)} ({note.duration_seconds} dtk)
-                </strong>
-                {note.status === 'applied' ? (
-                  <Badge tone="ok" icon={<CheckCircle2 size={14} aria-hidden />}>
-                    Sudah dipakai
-                  </Badge>
-                ) : note.status === 'extracted' ? (
-                  <Badge tone="info">Siap diperiksa</Badge>
-                ) : note.status === 'failed' ? (
-                  <Badge tone="bad" icon={<AlertTriangle size={14} aria-hidden />}>
-                    Gagal
-                  </Badge>
-                ) : (
-                  <Badge tone="warn" icon={<Clock size={14} aria-hidden />}>
-                    Menunggu sinyal
-                  </Badge>
-                )}
-              </div>
-
-              {note.error && <Banner tone="warning">{note.error}</Banner>}
-
-              {note.transcript && (
-                <div
-                  style={{
-                    padding: 12,
-                    borderRadius: 10,
-                    background: 'var(--color-surface-subtle)',
-                  }}
-                >
-                  <div className="muted" style={{ fontSize: 'var(--text-sm)' }}>
-                    Transkrip suara:
-                  </div>
-                  <div>“{note.transcript}”</div>
-                </div>
-              )}
-
-              {note.extracted && (
-                <div className="stack-sm">
-                  {note.extracted.symptoms?.length > 0 && (
-                    <div>
-                      <span className="muted">Gejala disebut: </span>
-                      {note.extracted.symptoms
-                        .map((code) => SYMPTOMS[code] ?? code)
-                        .join(', ')}
-                    </div>
+          {notes.length === 0 ? (
+            <EmptyState
+              icon={<Mic size={28} aria-hidden />}
+              title="Belum ada catatan suara"
+              description="Tekan 'Mulai rekam suara' untuk melaporkan jumlah telur, pakan, atau kondisi ayam dengan suara."
+            />
+          ) : (
+            notes.map((note) => (
+              <Card key={note.id} stack>
+                <div className="row--between">
+                  <strong>
+                    Rekaman {formatDateTime(note.recorded_at)} ({note.duration_seconds} dtk)
+                  </strong>
+                  {note.status === 'applied' ? (
+                    <Badge tone="ok" icon={<CheckCircle2 size={14} aria-hidden />}>
+                      Sudah dipakai
+                    </Badge>
+                  ) : note.status === 'extracted' ? (
+                    <Badge tone="info">Siap diperiksa</Badge>
+                  ) : note.status === 'failed' ? (
+                    <Badge tone="bad" icon={<AlertTriangle size={14} aria-hidden />}>
+                      Gagal
+                    </Badge>
+                  ) : (
+                    <Badge tone="warn" icon={<Clock size={14} aria-hidden />}>
+                      Menunggu sinyal
+                    </Badge>
                   )}
-                  <div className="row">
-                    <Button
-                      size="lg"
-                      icon={<ClipboardEdit size={20} aria-hidden />}
-                      onClick={() => applyToDailyRecord(note)}
-                    >
-                      Gunakan ke catatan harian
-                    </Button>
-                    <Button
-                      variant="secondary"
-                      size="lg"
-                      icon={<HeartPulse size={20} aria-hidden />}
-                      onClick={() => applyToHealthReport(note)}
-                    >
-                      Gunakan ke laporan ayam
-                    </Button>
-                  </div>
                 </div>
-              )}
 
-              {note.status !== 'applied' && (
-                <Button
-                  variant="ghost"
-                  icon={<Trash2 size={18} aria-hidden />}
-                  onClick={() => db.voiceNotes.delete(note.id)}
-                >
-                  Hapus rekaman
-                </Button>
-              )}
-            </Card>
-          ))
-        )}
-      </section>
+                {note.error && <Banner tone="warning">{note.error}</Banner>}
+
+                {note.transcript && (
+                  <div
+                    style={{
+                      padding: 14,
+                      borderRadius: 'var(--radius-sm)',
+                      background: 'var(--green-50)',
+                      border: '1px solid var(--border-subtle)',
+                    }}
+                  >
+                    <div className="muted" style={{ fontSize: 'var(--font-size-xs)' }}>
+                      Transkrip suara:
+                    </div>
+                    <div>“{note.transcript}”</div>
+                  </div>
+                )}
+
+                {note.extracted && (
+                  <div className="stack-sm">
+                    {note.extracted.symptoms?.length > 0 && (
+                      <div>
+                        <span className="muted">Gejala disebut: </span>
+                        {note.extracted.symptoms
+                          .map((code) => SYMPTOMS[code] ?? code)
+                          .join(', ')}
+                      </div>
+                    )}
+                    <div className="row">
+                      <Button
+                        size="lg"
+                        icon={<ClipboardEdit size={20} aria-hidden />}
+                        onClick={() => applyToDailyRecord(note)}
+                      >
+                        Gunakan ke catatan harian
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        size="lg"
+                        icon={<HeartPulse size={20} aria-hidden />}
+                        onClick={() => applyToHealthReport(note)}
+                      >
+                        Gunakan ke laporan ayam
+                      </Button>
+                    </div>
+                  </div>
+                )}
+
+                {note.status !== 'applied' && (
+                  <Button
+                    variant="ghost"
+                    icon={<Trash2 size={18} aria-hidden />}
+                    onClick={() => db.voiceNotes.delete(note.id)}
+                  >
+                    Hapus rekaman
+                  </Button>
+                )}
+              </Card>
+            ))
+          )}
+        </section>
+      </StickyPanel>
     </div>
   )
 }

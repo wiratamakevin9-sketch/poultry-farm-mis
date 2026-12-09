@@ -48,6 +48,7 @@ export default function ConflictsPage() {
   return (
     <div className="stack">
       <PageHeader
+        eyebrow="SINKRONISASI DATA"
         title="Data bentrok"
         subtitle="Bandingkan data Anda dengan data di server, lalu pilih yang benar. Data yang tidak dipilih tetap disimpan di server."
         backTo="/"
@@ -59,9 +60,11 @@ export default function ConflictsPage() {
           description="Semua catatan Anda sudah selaras dengan server."
         />
       )}
-      {conflicts?.map((conflict) => (
-        <WorkerConflict key={conflict.id} conflict={conflict} />
-      ))}
+      <div className="cards-grid">
+        {conflicts?.map((conflict) => (
+          <WorkerConflict key={conflict.id} conflict={conflict} />
+        ))}
+      </div>
     </div>
   )
 }

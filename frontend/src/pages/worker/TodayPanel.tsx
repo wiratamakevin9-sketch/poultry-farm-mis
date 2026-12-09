@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Check, Pill, Syringe } from 'lucide-react'
 import { useState } from 'react'
-import { Badge, Button, Card } from '../../components/ui'
+import { Badge, Button, GlassCard } from '../../components/ui'
 import { getMeta, type LocalVaccination } from '../../db/db'
 import { addDays, farmDate } from '../../lib/farmDate'
 import { formatDate } from '../../lib/format'
@@ -29,7 +29,7 @@ function VaccinationItem({ item }: { item: LocalVaccination }) {
   const method = VACCINE_METHODS[item.method as VaccineMethod] ?? item.method
   return (
     <li className="stack stack--tight">
-      <div className="row row--between">
+      <div className="row--between">
         <strong>
           {item.house_name} · {item.vaccine_name}
         </strong>
@@ -105,10 +105,9 @@ export default function TodayPanel() {
   if (due.length === 0 && upcoming.length === 0 && medicines.length === 0) return null
 
   return (
-    <Card stack aria-labelledby="today-title">
-      <h2 id="today-title" style={{ margin: 0 }}>
-        Hari ini
-      </h2>
+    <GlassCard stack aria-labelledby="today-title">
+      <span className="eyebrow">TUGAS KANDANG</span>
+      <h2 id="today-title">Hari ini</h2>
       {medicines.length > 0 && (
         <>
           <div className="row">
@@ -143,10 +142,10 @@ export default function TodayPanel() {
         </>
       )}
       {upcoming.length > 0 && (
-        <p className="muted" style={{ margin: 0 }}>
+        <p className="muted">
           Besok: {upcoming.map((v) => `${v.vaccine_name} (${v.house_name})`).join(', ')}
         </p>
       )}
-    </Card>
+    </GlassCard>
   )
 }

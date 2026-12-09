@@ -41,7 +41,17 @@ export default function HealthList() {
 
   return (
     <div className="stack">
-      <PageHeader title="Laporan kesehatan" backTo="/" />
+      <PageHeader
+        eyebrow="UC4 · KESEHATAN AYAM"
+        title="Laporan kesehatan"
+        subtitle="Laporkan gejala ayam sakit beserta foto agar pemilik dapat meneruskannya ke dokter hewan."
+        backTo="/"
+        actions={
+          <LinkButton to="/kesehatan/baru" size="lg" icon={<Plus size={22} aria-hidden />}>
+            Laporkan kesehatan ayam
+          </LinkButton>
+        }
+      />
 
       {saved && (
         <Banner tone="success">
@@ -49,10 +59,6 @@ export default function HealthList() {
           {sync.online ? 'Sedang dikirim ke pemilik.' : 'Akan dikirim otomatis saat ada sinyal.'}
         </Banner>
       )}
-
-      <LinkButton to="/kesehatan/baru" size="lg" fullWidth icon={<Plus size={22} aria-hidden />}>
-        Laporkan kesehatan ayam
-      </LinkButton>
 
       {observations?.length === 0 && (
         <EmptyState
@@ -63,41 +69,39 @@ export default function HealthList() {
       )}
 
       {observations && observations.length > 0 && (
-        <Card>
-          <ul className="item-list">
-            {observations.map((o) => {
-              const status = statusOf(o)
-              return (
-                <li key={o.id} className="stack stack--tight">
-                  <div className="row row--between">
-                    <strong>{houseName(o.house_id)}</strong>
-                    <Badge tone={status.tone}>{status.text}</Badge>
-                  </div>
-                  <span className="muted">{formatDateTime(o.observed_at)}</span>
-                  <span>{symptomText(o.symptoms, o.other_symptoms)}</span>
-                  {o.errors && (
-                    <span className="field-error">{Object.values(o.errors).join(' ')}</span>
-                  )}
-                  {o.vet_advice && (
-                    <Banner tone="success">
-                      <strong>Saran dokter hewan:</strong> {o.vet_advice}
-                    </Banner>
-                  )}
-                  {o.sync_status !== 'synced' && (
-                    <Button
-                      variant="danger"
-                      icon={<Trash2 size={18} aria-hidden />}
-                      style={{ alignSelf: 'flex-start' }}
-                      onClick={() => setDeleteId(o.id)}
-                    >
-                      Hapus laporan
-                    </Button>
-                  )}
-                </li>
-              )
-            })}
-          </ul>
-        </Card>
+        <div className="cards-grid">
+          {observations.map((o) => {
+            const status = statusOf(o)
+            return (
+              <Card key={o.id} stack>
+                <div className="row--between">
+                  <strong>{houseName(o.house_id)}</strong>
+                  <Badge tone={status.tone}>{status.text}</Badge>
+                </div>
+                <span className="muted">{formatDateTime(o.observed_at)}</span>
+                <span>{symptomText(o.symptoms, o.other_symptoms)}</span>
+                {o.errors && (
+                  <span className="field-error">{Object.values(o.errors).join(' ')}</span>
+                )}
+                {o.vet_advice && (
+                  <Banner tone="success">
+                    <strong>Saran dokter hewan:</strong> {o.vet_advice}
+                  </Banner>
+                )}
+                {o.sync_status !== 'synced' && (
+                  <Button
+                    variant="danger"
+                    icon={<Trash2 size={18} aria-hidden />}
+                    style={{ alignSelf: 'flex-start' }}
+                    onClick={() => setDeleteId(o.id)}
+                  >
+                    Hapus laporan
+                  </Button>
+                )}
+              </Card>
+            )
+          })}
+        </div>
       )}
 
       <ConfirmSheet
