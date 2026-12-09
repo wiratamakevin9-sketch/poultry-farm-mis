@@ -184,3 +184,15 @@ Verified attached image (`System functionality: 14 use cases`, BIT304 Interim Pr
   - Backend (`uv run pytest`): **182 passed, 0 failed, 0 skipped** (79.84s)
   - Frontend (`npm test`): **98 passed, 0 failed, 0 skipped** (10.88s)
   - E2E (`npm run test:e2e`): **14 passed, 0 failed, 0 skipped** (42.3s)
+
+
+### 2026-12-10 02:01 — Phase 7: Farm assistant (UC11) & Dashboard additions (UC12) — DONE
+- Added `assistant_logs` table via reversible Alembic migration `20261210_07_add_assistant_logs.py` (`a7b8c9d0e107`), verified upgrade/downgrade.
+- Implemented `backend/app/routers/assistant.py` (`POST /api/assistant/ask`, `GET /api/assistant/history`): owner-only, online-only, strictly farm-scoped retrieval (houses, daily records with IDs, alerts with ranked causes, treatments/withdrawal, feed batches, biosecurity, weather), structured citations, mandatory safety prompt + post-guard ensuring health/dosage questions always include `"Ini bukan diagnosis. Hubungi dokter hewan."`, empty-key 503 (`"Fitur belum diaktifkan"`).
+- Added 30-question Indonesian evaluation set (`backend/ml/assistant_eval_questions.json`) and runner script (`backend/ml/eval_assistant.py`, not run against the real API tonight).
+- Extended UC12 owner dashboard (`backend/app/routers/reports.py` + `frontend/src/pages/owner/DashboardPage.tsx`) with open anomaly alerts & active withdrawal periods in the attention panel, this week's weather summary card, anomaly model version & last training date card with on-demand retrain button, and quick link to `AssistantPage.tsx` (`/pemilik/asisten`).
+- Built `frontend/src/pages/owner/AssistantPage.tsx` (offline notice + disabled input when offline, clickable citation badges, safety disclaimer, quick sample questions) and unit tests (`AssistantPage.test.tsx`, `test_assistant_and_dashboard.py`).
+- Tests:
+  - Backend (`uv run pytest`): **185 passed, 0 failed, 0 skipped** (80.06s)
+  - Frontend (`npm test`): **100 passed, 0 failed, 0 skipped** (11.25s)
+  - E2E (`npm run test:e2e`): **14 passed, 0 failed, 0 skipped** (42.6s)

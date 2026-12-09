@@ -682,6 +682,10 @@ class DashboardAlerts(BaseModel):
     vaccinations_today: int
     new_health_reports: int
     open_conflicts: int
+    open_anomaly_alerts: list[dict] = Field(default_factory=list)
+    active_withdrawals: list[dict] = Field(default_factory=list)
+    week_weather: dict | None = None
+    anomaly_model: dict | None = None
 
 
 # ---------- notebook photo (UC5) & voice notes (UC6) ----------

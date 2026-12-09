@@ -6,11 +6,18 @@ import {
   Settings,
   ShieldCheck,
   ShoppingBag,
+  Sparkles,
   Users,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
 const ITEMS = [
+  {
+    to: '/pemilik/asisten',
+    title: 'Asisten peternakan (AI)',
+    text: 'Tanya ringkasan produksi, pakan, cuaca, dan peringatan dengan rujukan data',
+    icon: <Sparkles size={24} aria-hidden />,
+  },
   {
     to: '/pemilik/peternakan',
     title: 'Atur peternakan',

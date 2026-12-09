@@ -3,22 +3,27 @@
 import csv
 import io
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Query, Response
 from fpdf import FPDF
 from sqlalchemy import func, select
 
+from app.anomaly_service import latest_model_row_for_farm
 from app.deps import DbSession, OwnerUser
 from app.farm_time import farm_today
 from app.health_pdf import FARM_NAME, latin, wita
 from app.models import (
+    Alert,
+    ChickenHouse,
     ConflictStatus,
+    DailyWeather,
     EggGrade,
     Farm,
     HealthObservation,
     ObservationStatus,
     SyncConflict,
+    Treatment,
     VaccinationSchedule,
 )
 from app.reports import weekly_report
@@ -63,6 +68,89 @@ def alerts(db: DbSession, owner: OwnerUser) -> DashboardAlerts:
         .where(VaccinationSchedule.farm_id == owner.farm_id)
     )
     not_done = VaccinationSchedule.done_at.is_(None)
+    house_names = {
+        h.id: h.name
+        for h in db.scalars(select(ChickenHouse).where(ChickenHouse.farm_id == owner.farm_id))
+    }
+
+    open_alerts_rows = list(
+        db.scalars(
+            select(Alert)
+            .where(Alert.farm_id == owner.farm_id, Alert.status != "CLOSED")
+            .order_by(Alert.record_date.desc())
+            .limit(10)
+        )
+    )
+    open_anomaly_alerts = [
+        {
+            "id": str(a.id),
+            "house_name": house_names.get(a.house_id, ""),
+            "record_date": a.record_date.isoformat(),
+            "severity": a.severity,
+            "summary": a.summary,
+        }
+        for a in open_alerts_rows
+    ]
+
+    # Active treatments / withdrawal periods covering today
+    tr_rows = list(
+        db.scalars(
+            select(Treatment)
+            .where(Treatment.farm_id == owner.farm_id, Treatment.start_date <= today)
+            .order_by(Treatment.end_date.desc())
+        )
+    )
+    active_withdrawals = []
+    for t in tr_rows:
+        sellable_from = t.end_date + timedelta(days=t.withdrawal_days + 1)
+        if today < sellable_from:
+            active_withdrawals.append(
+                {
+                    "id": str(t.id),
+                    "house_name": house_names.get(t.house_id, ""),
+                    "medicine_name": t.medicine_name,
+                    "sellable_from": sellable_from.isoformat(),
+                }
+            )
+
+    # This week's weather summary (last 7 days)
+    w_rows = list(
+        db.scalars(
+            select(DailyWeather)
+            .where(
+                DailyWeather.farm_id == owner.farm_id,
+                DailyWeather.weather_date >= today - timedelta(days=6),
+                DailyWeather.weather_date <= today,
+            )
+            .order_by(DailyWeather.weather_date.asc())
+        )
+    )
+    week_weather = None
+    if w_rows:
+        max_temps = [w.temp_max_c for w in w_rows if w.temp_max_c is not None]
+        rains = [w.rain_mm for w in w_rows if w.rain_mm is not None]
+        week_weather = {
+            "days": len(w_rows),
+            "avg_temp_max_c": round(sum(max_temps) / len(max_temps), 1) if max_temps else None,
+            "max_temp_c": round(max(max_temps), 1) if max_temps else None,
+            "total_rain_mm": round(sum(rains), 1) if rains else 0.0,
+        }
+
+    model_row = latest_model_row_for_farm(db, owner.farm_id)
+    anomaly_model = (
+        {
+            "version": model_row.version,
+            "method": model_row.method,
+            "trained_at": model_row.trained_at.isoformat(),
+        }
+        if model_row is not None
+        else {
+            "version": "fallback-rules-v1",
+            "method": "prd_thresholds",
+            "trained_at": None,
+        }
+    )
+
     return DashboardAlerts(
         feed_low=feed.low,
         feed_days_left=feed.days_left,
@@ -89,6 +177,10 @@ def alerts(db: DbSession, owner: OwnerUser) -> DashboardAlerts:
                 SyncConflict.status == ConflictStatus.OPEN,
             )
         ),
+        open_anomaly_alerts=open_anomaly_alerts,
+        active_withdrawals=active_withdrawals,
+        week_weather=week_weather,
+        anomaly_model=anomaly_model,
     )
 
 

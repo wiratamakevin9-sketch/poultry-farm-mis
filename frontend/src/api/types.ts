@@ -316,4 +316,28 @@ export interface DashboardAlerts {
   vaccinations_today: number
   new_health_reports: number
   open_conflicts: number
+  open_anomaly_alerts?: Array<{
+    id: string
+    house_name: string
+    record_date: string
+    severity: 'WARNING' | 'CRITICAL'
+    summary: string
+  }>
+  active_withdrawals?: Array<{
+    id: string
+    house_name: string
+    medicine_name: string
+    sellable_from: string
+  }>
+  week_weather?: {
+    days: number
+    avg_temp_max_c: number | null
+    max_temp_c: number | null
+    total_rain_mm: number
+  } | null
+  anomaly_model?: {
+    version: string
+    method: string
+    trained_at: string | null
+  } | null
 }

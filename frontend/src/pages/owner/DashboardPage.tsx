@@ -3,9 +3,13 @@ import {
   ArrowDownRight,
   ArrowUpRight,
   ChevronRight,
+  CloudSun,
+  Cpu,
   Download,
   FileText,
   Minus,
+  RefreshCw,
+  Sparkles,
   Table,
 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
@@ -92,6 +96,8 @@ export default function DashboardPage() {
   const [alerts, setAlerts] = useState<DashboardAlerts | null>(null)
   const [houses, setHouses] = useState<string[]>([])
   const [showTable, setShowTable] = useState(false)
+  const [retraining, setRetraining] = useState(false)
+  const [retrainMessage, setRetrainMessage] = useState('')
   const [error, setError] = useState('')
 
   const load = useCallback(async () => {
@@ -154,13 +160,42 @@ export default function DashboardPage() {
           to: '/pemilik/konflik',
           text: `${alerts.open_conflicts} data bentrok`,
         },
+        ...(alerts.open_anomaly_alerts ?? []).map((al) => ({
+          to: `/pemilik/kesehatan/peringatan/${al.id}`,
+          text: `Peringatan ${al.house_name} (${formatDate(al.record_date)}): ${al.summary}`,
+        })),
+        ...(alerts.active_withdrawals ?? []).map((w) => ({
+          to: '/pemilik/jadwal',
+          text: `Masa henti obat ${w.house_name} (${w.medicine_name}) s/d ${formatDate(w.sellable_from)}`,
+        })),
       ].filter((x): x is { to: string; text: string } => Boolean(x))
     : []
 
+  async function triggerRetrain() {
+    setRetraining(true)
+    setRetrainMessage('')
+    setError('')
+    try {
+      const res = await api<{ version: string }>('/models/anomaly/retrain', { method: 'POST' })
+      setRetrainMessage(`Model deteksi berhasil dilatih ulang (${res.version}).`)
+      await load()
+    } catch (err) {
+      setError((err as Error).message)
+    } finally {
+      setRetraining(false)
+    }
+  }
+
   return (
     <div className="stack">
-      <h1>Dashboard</h1>
+      <div className="row row--between">
+        <h1 style={{ margin: 0 }}>Dashboard</h1>
+        <Link className="ui-btn ui-btn--secondary" to="/pemilik/asisten">
+          <Sparkles size={18} aria-hidden /> Tanya Asisten
+        </Link>
+      </div>
       {error && <Banner tone="error">{error}</Banner>}
+      {retrainMessage && <Banner tone="success">{retrainMessage}</Banner>}
 
       {alertItems.length > 0 && (
         <Card tone="warning" stack aria-label="Perlu perhatian">
@@ -221,6 +256,61 @@ export default function DashboardPage() {
           />
         </div>
       </Card>
+
+      {(alerts?.week_weather || alerts?.anomaly_model) && (
+        <div className="kpi-grid">
+          {alerts?.week_weather && (
+            <Card stack aria-label="Cuaca minggu ini">
+              <div className="row">
+                <CloudSun size={20} aria-hidden />
+                <strong>Cuaca 7 hari terakhir</strong>
+              </div>
+              <div>
+                Suhu maks rata-rata:{' '}
+                <strong>
+                  {alerts.week_weather.avg_temp_max_c != null
+                    ? `${formatNumber(alerts.week_weather.avg_temp_max_c, 1)}°C`
+                    : '–'}
+                </strong>{' '}
+                (puncak{' '}
+                {alerts.week_weather.max_temp_c != null
+                  ? `${formatNumber(alerts.week_weather.max_temp_c, 1)}°C`
+                  : '–'}
+                )
+              </div>
+              <div className="muted">
+                Total hujan: {formatNumber(alerts.week_weather.total_rain_mm, 1)} mm (
+                {alerts.week_weather.days} hari tercatat)
+              </div>
+            </Card>
+          )}
+          {alerts?.anomaly_model && (
+            <Card stack aria-label="Model deteksi anomali">
+              <div className="row">
+                <Cpu size={20} aria-hidden />
+                <strong>Model deteksi anomali (UC7)</strong>
+              </div>
+              <div>
+                Versi: <strong>{alerts.anomaly_model.version}</strong>
+              </div>
+              <div className="muted">
+                Terakhir dilatih:{' '}
+                {alerts.anomaly_model.trained_at
+                  ? formatDate(alerts.anomaly_model.trained_at.slice(0, 10))
+                  : 'Aturan bawaan PRD'}
+              </div>
+              <Button
+                variant="secondary"
+                icon={<RefreshCw size={18} aria-hidden />}
+                disabled={retraining}
+                onClick={triggerRetrain}
+              >
+                {retraining ? 'Melatih ulang…' : 'Latih ulang model'}
+              </Button>
+            </Card>
+          )}
+        </div>
+      )}
 
       <div className="row row--between">
         <label className="inline-label">
