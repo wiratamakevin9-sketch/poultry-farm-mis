@@ -1,18 +1,32 @@
 import {
+  Activity,
   CheckCircle2,
   Download,
+  HeartPulse,
   Mail,
   MessageCircle,
   Plus,
   Save,
   Share2,
   Stethoscope,
+  Wheat,
 } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api, apiBlob } from '../../api/client'
 import type { ConditionsCatalog, OwnerAlert } from '../../api/types'
-import { Badge, Banner, Button, Card, PageHeader, Select, Skeleton } from '../../components/ui'
+import {
+  Badge,
+  Banner,
+  Button,
+  Card,
+  GlassCard,
+  PageHeader,
+  Select,
+  Skeleton,
+  StatCard,
+  StickyPanel,
+} from '../../components/ui'
 import { formatDate, formatDateTime, formatNumber } from '../../lib/format'
 import { downloadBlob, emailLink, sharePdf, whatsappLink } from '../../lib/share'
 import { STATUS_LABELS } from '../../lib/symptoms'
@@ -121,115 +135,34 @@ export default function OwnerAlertDetail() {
     }, 'Konfirmasi dokter hewan disimpan dan model deteksi (UC7) dilatih ulang.')
   }
 
-  return (
-    <div className="stack">
-      <PageHeader
-        title={`${alert.house_name} · ${formatDate(alert.record_date)}`}
-        subtitle={alert.summary}
-        backTo="/pemilik/kesehatan"
-        badge={
-          <Badge tone={alert.severity === 'CRITICAL' ? 'bad' : 'warn'}>
-            {STATUS_LABELS[alert.status]}
-          </Badge>
-        }
-      />
-
-      {alert.draft_notice && <Banner tone="warning">{alert.draft_notice}</Banner>}
-      {alert.urgent_notice && <Banner tone="error">{alert.urgent_notice}</Banner>}
-      <Banner tone="info">{alert.disclaimer}</Banner>
-      {message && (
-        <Banner tone={message.kind === 'error' ? 'error' : 'success'}>{message.text}</Banner>
-      )}
-
-      <Card stack>
-        <h2 style={{ margin: 0 }}>Data produksi tercatat</h2>
-        <div className="kpi-grid">
-          <div>
-            <span className="muted">HDP</span>
-            <div style={{ fontWeight: 700, fontSize: 'var(--text-lg)' }}>
-              {alert.metrics.hdp != null ? `${formatNumber(alert.metrics.hdp, 1)}%` : '–'}
-            </div>
-            <span className="muted">
-              Kebiasaan:{' '}
-              {alert.metrics.expected_hdp != null
-                ? `${formatNumber(alert.metrics.expected_hdp, 1)}%`
-                : '–'}
-            </span>
-          </div>
-          <div>
-            <span className="muted">Pakan / ekor</span>
-            <div style={{ fontWeight: 700, fontSize: 'var(--text-lg)' }}>
-              {alert.metrics.feed_per_bird_g != null
-                ? `${formatNumber(alert.metrics.feed_per_bird_g, 1)} g`
-                : '–'}
-            </div>
-            <span className="muted">
-              Kebiasaan:{' '}
-              {alert.metrics.expected_feed_g != null
-                ? `${formatNumber(alert.metrics.expected_feed_g, 1)} g`
-                : '–'}
-            </span>
-          </div>
-          <div>
-            <span className="muted">Ayam mati</span>
-            <div style={{ fontWeight: 700, fontSize: 'var(--text-lg)' }}>
-              {formatNumber(alert.metrics.dead)} ekor
-            </div>
-            <span className="muted">
-              Rata-rata 7 hari: {formatNumber(alert.metrics.deaths_7d_avg ?? 0, 1)}
-            </span>
-          </div>
-        </div>
-        <div className="muted">Model: {alert.model_version}</div>
-      </Card>
-
-      <Card stack>
-        <h2 style={{ margin: 0 }}>{alert.heading}</h2>
-        {alert.ranked_causes.length === 0 ? (
-          <p className="muted">Belum ada kemungkinan penyebab yang cocok.</p>
-        ) : (
-          alert.ranked_causes.map((c, idx) => (
-            <div
-              key={c.code}
-              className="stack-sm"
-              style={{
-                borderTop: idx > 0 ? '1px solid var(--color-border)' : undefined,
-                paddingTop: idx > 0 ? 12 : 0,
-              }}
-            >
-              <div className="row-between">
-                <strong>
-                  {idx + 1}. {c.name_id}
-                </strong>
-                <Badge tone={c.category === 'NON_DISEASE' ? 'info' : 'warn'}>
-                  Skor relatif {c.relative_score}%
-                </Badge>
-              </div>
-              <div className="muted">Tanda cocok: {c.matched_signs.join(', ')}</div>
-              <div>{c.summary_id}</div>
-            </div>
-          ))
-        )}
-      </Card>
-
-      <Card stack>
-        <h2 style={{ margin: 0 }}>Kirim ke dokter hewan</h2>
+  const asidePanel = (
+    <>
+      <GlassCard stack>
+        <span className="eyebrow">KIRIM KE DOKTER HEWAN</span>
+        <h2>Bagikan laporan PDF</h2>
+        <Button
+          fullWidth
+          size="lg"
+          icon={<Share2 size={20} aria-hidden />}
+          onClick={shareAlertPdf}
+          disabled={busy}
+        >
+          Bagikan PDF
+        </Button>
+        <Button
+          variant="secondary"
+          fullWidth
+          icon={<Download size={20} aria-hidden />}
+          disabled={busy}
+          onClick={() =>
+            run(async () => {
+              downloadBlob(await apiBlob(`/alerts/${alert.id}/pdf`), filename)
+            }, 'PDF diunduh.')
+          }
+        >
+          Unduh PDF
+        </Button>
         <div className="row">
-          <Button icon={<Share2 size={20} aria-hidden />} onClick={shareAlertPdf} disabled={busy}>
-            Bagikan PDF
-          </Button>
-          <Button
-            variant="secondary"
-            icon={<Download size={20} aria-hidden />}
-            disabled={busy}
-            onClick={() =>
-              run(async () => {
-                downloadBlob(await apiBlob(`/alerts/${alert.id}/pdf`), filename)
-              }, 'PDF diunduh.')
-            }
-          >
-            Unduh PDF
-          </Button>
           <a
             className="ui-btn ui-btn--secondary"
             href={whatsappLink(summaryText)}
@@ -264,10 +197,11 @@ export default function OwnerAlertDetail() {
         <Link className="tap-link" to="/pemilik/jadwal">
           <Stethoscope size={18} aria-hidden /> Catat pengobatan &amp; masa henti obat di Jadwal
         </Link>
-      </Card>
+      </GlassCard>
 
-      <Card stack>
-        <h2 style={{ margin: 0 }}>Saran dokter hewan</h2>
+      <GlassCard stack>
+        <span className="eyebrow">ARAHAN DOKTER HEWAN</span>
+        <h2>Saran dokter hewan</h2>
         <textarea
           aria-label="Saran dokter hewan"
           rows={3}
@@ -276,6 +210,7 @@ export default function OwnerAlertDetail() {
           placeholder="Tulis arahan dari dokter hewan agar pekerja juga mengetahuinya…"
         />
         <Button
+          fullWidth
           icon={<Save size={20} aria-hidden />}
           disabled={busy}
           onClick={() =>
@@ -290,48 +225,12 @@ export default function OwnerAlertDetail() {
         >
           Simpan saran dokter hewan
         </Button>
-      </Card>
+      </GlassCard>
 
-      <Card stack>
-        <h2 style={{ margin: 0 }}>Catatan tindak lanjut</h2>
-        <form className="stack-sm" onSubmit={submitFollowup}>
-          <label htmlFor="fu-action">
-            <span>Tindakan yang dilakukan</span>
-            <input
-              id="fu-action"
-              value={followupAction}
-              onChange={(e) => setFollowupAction(e.target.value)}
-              placeholder="Contoh: cek kipas ventilasi dan ganti air minum"
-              required
-            />
-          </label>
-          <label htmlFor="fu-actor">
-            <span>Dilakukan oleh</span>
-            <input
-              id="fu-actor"
-              value={followupActor}
-              onChange={(e) => setFollowupActor(e.target.value)}
-              placeholder="Nama pekerja atau pemilik"
-              required
-            />
-          </label>
-          <Button type="submit" variant="secondary" icon={<Plus size={20} aria-hidden />} disabled={busy}>
-            Tambah tindak lanjut
-          </Button>
-        </form>
-        {(alert.followups ?? []).map((f) => (
-          <div key={f.id} style={{ borderTop: '1px solid var(--color-border)', paddingTop: 8 }}>
-            <strong>{f.action}</strong>
-            <div className="muted">
-              {f.actor_name} · {formatDateTime(f.performed_at)}
-            </div>
-          </div>
-        ))}
-      </Card>
-
-      <Card stack>
-        <h2 style={{ margin: 0 }}>Konfirmasi hasil dokter hewan</h2>
-        <p className="muted" style={{ margin: 0 }}>
+      <GlassCard stack>
+        <span className="eyebrow">UMPAN BALIK UC7</span>
+        <h2>Konfirmasi hasil dokter hewan</h2>
+        <p className="muted">
           Hasil yang dikonfirmasi dokter hewan akan melatih ulang model deteksi (UC7) agar makin
           tepat.
         </p>
@@ -363,13 +262,151 @@ export default function OwnerAlertDetail() {
           <Button
             type="submit"
             size="lg"
+            fullWidth
             icon={<CheckCircle2 size={20} aria-hidden />}
             disabled={busy || !outcomeCode}
           >
             Simpan hasil &amp; tutup peringatan
           </Button>
         </form>
-      </Card>
+      </GlassCard>
+    </>
+  )
+
+  return (
+    <div className="stack">
+      <PageHeader
+        eyebrow="UC9 · UC10 · PERINGATAN ANOMALI"
+        title={`${alert.house_name} · ${formatDate(alert.record_date)}`}
+        subtitle={alert.summary}
+        backTo="/pemilik/kesehatan"
+        badge={
+          <Badge tone={alert.severity === 'CRITICAL' ? 'bad' : 'warn'}>
+            {STATUS_LABELS[alert.status]}
+          </Badge>
+        }
+      />
+
+      {alert.draft_notice && <Banner tone="warning">{alert.draft_notice}</Banner>}
+      {alert.urgent_notice && <Banner tone="error">{alert.urgent_notice}</Banner>}
+      <Banner tone="info">{alert.disclaimer}</Banner>
+      {message && (
+        <Banner tone={message.kind === 'error' ? 'error' : 'success'}>{message.text}</Banner>
+      )}
+
+      <StickyPanel aside={asidePanel}>
+        <section className="stack-sm">
+          <div className="kpi-grid">
+            <StatCard
+              label="HDP tercatat"
+              value={alert.metrics.hdp != null ? `${formatNumber(alert.metrics.hdp, 1)}%` : '–'}
+              hint={`Kebiasaan: ${
+                alert.metrics.expected_hdp != null
+                  ? `${formatNumber(alert.metrics.expected_hdp, 1)}%`
+                  : '–'
+              }`}
+              icon={<Activity size={18} aria-hidden />}
+            />
+            <StatCard
+              label="Pakan / ekor"
+              value={
+                alert.metrics.feed_per_bird_g != null
+                  ? `${formatNumber(alert.metrics.feed_per_bird_g, 1)} g`
+                  : '–'
+              }
+              hint={`Kebiasaan: ${
+                alert.metrics.expected_feed_g != null
+                  ? `${formatNumber(alert.metrics.expected_feed_g, 1)} g`
+                  : '–'
+              }`}
+              icon={<Wheat size={18} aria-hidden />}
+            />
+            <StatCard
+              label="Ayam mati"
+              value={`${formatNumber(alert.metrics.dead)} ekor`}
+              hint={`Rata-rata 7 hari: ${formatNumber(alert.metrics.deaths_7d_avg ?? 0, 1)}`}
+              icon={<HeartPulse size={18} aria-hidden />}
+            />
+          </div>
+          <div className="muted">Model: {alert.model_version}</div>
+        </section>
+
+        <Card stack>
+          <h2>{alert.heading}</h2>
+          {alert.ranked_causes.length === 0 ? (
+            <p className="muted">Belum ada kemungkinan penyebab yang cocok.</p>
+          ) : (
+            alert.ranked_causes.map((c, idx) => (
+              <div
+                key={c.code}
+                className="stack-sm"
+                style={{
+                  borderTop: idx > 0 ? '1px solid var(--border-subtle)' : undefined,
+                  paddingTop: idx > 0 ? 16 : 0,
+                }}
+              >
+                <div className="row--between">
+                  <strong>
+                    {idx + 1}. {c.name_id}
+                  </strong>
+                  <Badge tone={c.category === 'NON_DISEASE' ? 'info' : 'warn'}>
+                    Skor relatif {c.relative_score}%
+                  </Badge>
+                </div>
+                <div className="muted">Tanda cocok: {c.matched_signs.join(', ')}</div>
+                <div>{c.summary_id}</div>
+              </div>
+            ))
+          )}
+        </Card>
+
+        <Card stack>
+          <h2>Catatan tindak lanjut</h2>
+          <form className="stack-sm" onSubmit={submitFollowup}>
+            <div className="grid-2">
+              <label htmlFor="fu-action">
+                <span>Tindakan yang dilakukan</span>
+                <input
+                  id="fu-action"
+                  value={followupAction}
+                  onChange={(e) => setFollowupAction(e.target.value)}
+                  placeholder="Contoh: cek kipas ventilasi dan ganti air minum"
+                  required
+                />
+              </label>
+              <label htmlFor="fu-actor">
+                <span>Dilakukan oleh</span>
+                <input
+                  id="fu-actor"
+                  value={followupActor}
+                  onChange={(e) => setFollowupActor(e.target.value)}
+                  placeholder="Nama pekerja atau pemilik"
+                  required
+                />
+              </label>
+            </div>
+            <Button
+              type="submit"
+              variant="secondary"
+              icon={<Plus size={20} aria-hidden />}
+              disabled={busy}
+            >
+              Tambah tindak lanjut
+            </Button>
+          </form>
+          {(alert.followups ?? []).map((f) => (
+            <div
+              key={f.id}
+              style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: 12 }}
+            >
+              <strong>{f.action}</strong>
+              <div className="muted">
+                {f.actor_name} · {formatDateTime(f.performed_at)}
+              </div>
+            </div>
+          ))}
+        </Card>
+      </StickyPanel>
     </div>
   )
 }

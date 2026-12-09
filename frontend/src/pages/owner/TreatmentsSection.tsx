@@ -2,7 +2,15 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { api } from '../../api/client'
 import type { House, Treatment } from '../../api/types'
 import NumberField from '../../components/NumberField'
-import { Badge, Banner, Button, Card, ConfirmSheet, Select, type BadgeTone } from '../../components/ui'
+import {
+  Badge,
+  Banner,
+  Button,
+  Card,
+  ConfirmSheet,
+  Select,
+  type BadgeTone,
+} from '../../components/ui'
 import { addDays } from '../../lib/farmDate'
 import { formatDate } from '../../lib/format'
 
@@ -77,8 +85,9 @@ export default function TreatmentsSection({ houses }: { houses: House[] }) {
   return (
     <div className="stack">
       <div>
-        <h2 style={{ fontSize: 'var(--font-size-h1)', marginBottom: 4 }}>Pengobatan</h2>
-        <p className="muted" style={{ margin: 0 }}>
+        <span className="eyebrow">MASA HENTI OBAT</span>
+        <h2>Pengobatan</h2>
+        <p className="muted" style={{ marginTop: 4 }}>
           Telur dari kandang yang sedang diobati dan dalam masa henti obat tidak boleh dijual.
         </p>
       </div>
@@ -86,7 +95,7 @@ export default function TreatmentsSection({ houses }: { houses: House[] }) {
         <Banner tone={message.kind === 'success' ? 'success' : 'error'}>{message.text}</Banner>
       )}
 
-      <Card>
+      <Card stack>
         {items === null ? (
           <p className="muted">Memuat…</p>
         ) : items.length === 0 ? (
@@ -95,7 +104,7 @@ export default function TreatmentsSection({ houses }: { houses: House[] }) {
           <ul className="item-list">
             {items.map((t) => (
               <li key={t.id} className="stack stack--tight">
-                <div className="row row--between">
+                <div className="row--between">
                   <strong>
                     {t.house_name} · {t.medicine_name}
                   </strong>
@@ -124,29 +133,31 @@ export default function TreatmentsSection({ houses }: { houses: House[] }) {
       <Card>
         <form className="stack" onSubmit={submit}>
           <h2>Catat pengobatan</h2>
-          <Select
-            id="treat-house"
-            label="Kandang"
-            value={form.house_id}
-            required
-            onChange={(e) => setForm({ ...form, house_id: e.target.value })}
-          >
-            <option value="">Pilih kandang…</option>
-            {houses.map((h) => (
-              <option key={h.id} value={h.id}>
-                {h.name}
-              </option>
-            ))}
-          </Select>
-          <label>
-            Nama obat
-            <input
-              value={form.medicine_name}
-              maxLength={100}
+          <div className="grid-2">
+            <Select
+              id="treat-house"
+              label="Kandang"
+              value={form.house_id}
               required
-              onChange={(e) => setForm({ ...form, medicine_name: e.target.value })}
-            />
-          </label>
+              onChange={(e) => setForm({ ...form, house_id: e.target.value })}
+            >
+              <option value="">Pilih kandang…</option>
+              {houses.map((h) => (
+                <option key={h.id} value={h.id}>
+                  {h.name}
+                </option>
+              ))}
+            </Select>
+            <label>
+              Nama obat
+              <input
+                value={form.medicine_name}
+                maxLength={100}
+                required
+                onChange={(e) => setForm({ ...form, medicine_name: e.target.value })}
+              />
+            </label>
+          </div>
           <label>
             <span>
               Dosis / cara pemberian <span className="muted">– opsional</span>
@@ -187,7 +198,7 @@ export default function TreatmentsSection({ houses }: { houses: House[] }) {
             onChange={(value) => setForm({ ...form, withdrawal_days: value })}
           />
           {preview && (
-            <p className="muted" style={{ margin: 0 }}>
+            <p className="muted">
               Telur boleh dijual lagi mulai <strong>{preview}</strong>.
             </p>
           )}

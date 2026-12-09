@@ -1,9 +1,19 @@
-import { Filter, ShieldCheck } from 'lucide-react'
+import { ShieldCheck } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { api } from '../../api/client'
 import type { BiosecurityHistory, House } from '../../api/types'
 import AuthImage from '../../components/AuthImage'
-import { Badge, Banner, Card, EmptyState, PageHeader, Select, Skeleton } from '../../components/ui'
+import {
+  Badge,
+  Banner,
+  Card,
+  EmptyState,
+  FilterBar,
+  PageHeader,
+  Select,
+  Skeleton,
+  StatCard,
+} from '../../components/ui'
 import { formatDateTime } from '../../lib/format'
 import { BIOSECURITY_LABELS, type BiosecurityType } from '../../lib/labels'
 
@@ -35,9 +45,15 @@ export default function OwnerBiosecurityPage() {
       .finally(() => setLoading(false))
   }, [houseFilter, typeFilter])
 
+  const houseChips = [
+    { label: 'Semua kandang', value: '' },
+    ...houses.map((h) => ({ label: h.name, value: h.id })),
+  ]
+
   return (
     <div className="stack">
       <PageHeader
+        eyebrow="UC13 · KEBERSIHAN & DISINFEKSI"
         title="Biosekuriti kandang"
         subtitle="Riwayat kebersihan, disinfeksi, tamu, dan vaksinasi yang sudah dilakukan."
         backTo="/pemilik/lainnya"
@@ -47,57 +63,43 @@ export default function OwnerBiosecurityPage() {
 
       {history && history.disinfection_status.length > 0 && (
         <section className="stack-sm" aria-labelledby="disinfection-heading">
-          <h2 id="disinfection-heading" style={{ margin: 0 }}>
-            Disinfeksi terakhir per kandang
-          </h2>
+          <h2 id="disinfection-heading">Disinfeksi terakhir per kandang</h2>
           <div className="kpi-grid">
             {history.disinfection_status.map((d) => (
-              <Card key={d.house_id} stack>
-                <div className="row-between">
-                  <strong>{d.house_name}</strong>
-                  {d.days_since_disinfection === null ? (
-                    <Badge tone="warn">Belum pernah</Badge>
-                  ) : d.days_since_disinfection <= 7 ? (
-                    <Badge tone="ok">Baru</Badge>
-                  ) : (
-                    <Badge tone="warn">Perlu cek</Badge>
-                  )}
-                </div>
-                <div style={{ fontSize: 'var(--text-lg)', fontWeight: 700 }}>
-                  {d.days_since_disinfection === null
+              <StatCard
+                key={d.house_id}
+                label={d.house_name}
+                value={
+                  d.days_since_disinfection === null
                     ? 'Belum tercatat'
                     : d.days_since_disinfection === 0
                       ? 'Hari ini'
-                      : `Disinfeksi terakhir ${d.days_since_disinfection} hari lalu`}
-                </div>
-                {d.last_disinfection_at && (
-                  <span className="muted">{formatDateTime(d.last_disinfection_at)}</span>
-                )}
-              </Card>
+                      : `${d.days_since_disinfection} hari lalu`
+                }
+                hint={
+                  d.last_disinfection_at
+                    ? `Disinfeksi terakhir ${formatDateTime(d.last_disinfection_at)}`
+                    : 'Belum pernah disinfeksi'
+                }
+                tone={
+                  d.days_since_disinfection === null
+                    ? 'warn'
+                    : d.days_since_disinfection <= 7
+                      ? 'ok'
+                      : 'warn'
+                }
+                icon={<ShieldCheck size={18} aria-hidden />}
+              />
             ))}
           </div>
         </section>
       )}
 
-      <Card stack>
-        <div className="row" style={{ alignItems: 'center' }}>
-          <Filter size={20} aria-hidden />
-          <strong>Saring riwayat</strong>
-        </div>
-        <div className="form-grid">
-          <Select
-            id="owner-bio-house"
-            label="Kandang"
-            value={houseFilter}
-            onChange={(e) => setHouseFilter(e.target.value)}
-          >
-            <option value="">Semua kandang</option>
-            {houses.map((h) => (
-              <option key={h.id} value={h.id}>
-                {h.name}
-              </option>
-            ))}
-          </Select>
+      <FilterBar
+        chips={houseChips}
+        activeChip={houseFilter}
+        onChipChange={setHouseFilter}
+        extra={
           <Select
             id="owner-bio-type"
             label="Jenis kegiatan"
@@ -111,8 +113,8 @@ export default function OwnerBiosecurityPage() {
               </option>
             ))}
           </Select>
-        </div>
-      </Card>
+        }
+      />
 
       {loading ? (
         <Skeleton lines={4} />
@@ -123,10 +125,10 @@ export default function OwnerBiosecurityPage() {
           description="Kegiatan yang dicatat pekerja di HP maupun vaksinasi yang dikonfirmasi akan muncul di sini."
         />
       ) : (
-        <div className="stack-sm">
+        <div className="cards-grid">
           {history.activities.map((a) => (
             <Card key={`${a.source}-${a.id}`} stack>
-              <div className="row-between">
+              <div className="row--between">
                 <strong>{BIOSECURITY_LABELS[a.activity_type] ?? a.activity_type}</strong>
                 <Badge tone={a.source === 'VACCINATION' ? 'info' : 'neutral'}>
                   {a.source === 'VACCINATION' ? 'Dari jadwal vaksin' : 'Catatan pekerja'}

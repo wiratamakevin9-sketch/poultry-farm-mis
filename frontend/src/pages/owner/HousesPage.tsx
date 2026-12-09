@@ -1,7 +1,17 @@
+import { Plus } from 'lucide-react'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { api } from '../../api/client'
 import type { House } from '../../api/types'
-import { Badge, Banner, Button, Card, ConfirmSheet, PageHeader } from '../../components/ui'
+import {
+  Badge,
+  Banner,
+  Button,
+  Card,
+  ConfirmSheet,
+  GlassCard,
+  PageHeader,
+  StickyPanel,
+} from '../../components/ui'
 import { formatDate, formatNumber } from '../../lib/format'
 
 const EMPTY_FLOCK = { breed: '', placement_date: '', initial_bird_count: '' }
@@ -116,167 +126,181 @@ export default function HousesPage() {
     }
   }
 
+  const addHouseAside = (
+    <GlassCard stack>
+      <span className="eyebrow">KANDANG BARU</span>
+      <form className="stack" onSubmit={createHouse}>
+        <h2>Tambah kandang</h2>
+        <label>
+          Nama kandang
+          <input
+            value={newHouse.name}
+            onChange={(e) => setNewHouse({ ...newHouse, name: e.target.value })}
+            required
+          />
+        </label>
+        <label>
+          Kapasitas (ekor)
+          <input
+            type="number"
+            inputMode="numeric"
+            min={1}
+            value={newHouse.capacity}
+            onChange={(e) => setNewHouse({ ...newHouse, capacity: e.target.value })}
+            required
+          />
+        </label>
+        <Button type="submit" size="lg" fullWidth icon={<Plus size={20} aria-hidden />}>
+          Tambah kandang
+        </Button>
+      </form>
+    </GlassCard>
+  )
+
   return (
     <div className="stack">
-      <PageHeader title="Kandang & Flock" backTo="/pemilik/lainnya" />
+      <PageHeader
+        eyebrow="UC3 · KELOLA KANDANG"
+        title="Kandang & Flock"
+        subtitle="Atur kapasitas kandang serta mulai atau akhiri flock ayam petelur."
+        backTo="/pemilik/lainnya"
+      />
       {message && (
         <Banner tone={message.kind === 'success' ? 'success' : 'error'}>{message.text}</Banner>
       )}
 
-      {houses.map((house) => (
-        <Card stack key={house.id}>
-          {editing?.id === house.id ? (
-            <form className="stack" onSubmit={saveHouse}>
-              <label>
-                Nama kandang
-                <input
-                  value={editing.name}
-                  onChange={(e) => setEditing({ ...editing, name: e.target.value })}
-                  required
-                />
-              </label>
-              <label>
-                Kapasitas (ekor)
-                <input
-                  type="number"
-                  inputMode="numeric"
-                  min={1}
-                  value={editing.capacity}
-                  onChange={(e) => setEditing({ ...editing, capacity: e.target.value })}
-                  required
-                />
-              </label>
+      <StickyPanel aside={addHouseAside}>
+        <div className="cards-grid">
+          {houses.map((house) => (
+            <Card stack key={house.id}>
+              {editing?.id === house.id ? (
+                <form className="stack" onSubmit={saveHouse}>
+                  <label>
+                    Nama kandang
+                    <input
+                      value={editing.name}
+                      onChange={(e) => setEditing({ ...editing, name: e.target.value })}
+                      required
+                    />
+                  </label>
+                  <label>
+                    Kapasitas (ekor)
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min={1}
+                      value={editing.capacity}
+                      onChange={(e) => setEditing({ ...editing, capacity: e.target.value })}
+                      required
+                    />
+                  </label>
+                  <div className="row">
+                    <Button type="submit">Simpan</Button>
+                    <Button type="button" variant="secondary" onClick={() => setEditing(null)}>
+                      Batal
+                    </Button>
+                  </div>
+                </form>
+              ) : (
+                <div className="row--between">
+                  <div>
+                    <h2>{house.name}</h2>
+                    <span className="muted">Kapasitas {formatNumber(house.capacity)} ekor</span>
+                  </div>
+                  <Badge tone={house.is_active ? 'ok' : 'bad'}>
+                    {house.is_active ? 'Aktif' : 'Nonaktif'}
+                  </Badge>
+                </div>
+              )}
+
+              {house.withdrawal_until && (
+                <Banner tone="warning">
+                  Masa henti obat: telur kandang ini tidak boleh dijual sampai{' '}
+                  {formatDate(house.withdrawal_until)}.
+                </Banner>
+              )}
+              {house.active_flock ? (
+                <div className="muted">
+                  Flock aktif: <strong>{house.active_flock.breed}</strong>, masuk{' '}
+                  {formatDate(house.active_flock.placement_date)}, awal{' '}
+                  {formatNumber(house.active_flock.initial_bird_count)} ekor, hidup sekarang{' '}
+                  <strong>{formatNumber(house.active_flock.live_birds)} ekor</strong>
+                </div>
+              ) : (
+                <Banner tone="warning">Belum ada flock aktif. Pekerja belum bisa mencatat.</Banner>
+              )}
+
               <div className="row">
-                <Button type="submit">Simpan</Button>
-                <Button type="button" variant="secondary" onClick={() => setEditing(null)}>
-                  Batal
-                </Button>
-              </div>
-            </form>
-          ) : (
-            <div className="row row--between">
-              <div>
-                <h2 style={{ marginBottom: 0 }}>{house.name}</h2>
-                <span className="muted">Kapasitas {formatNumber(house.capacity)} ekor</span>
-              </div>
-              <Badge tone={house.is_active ? 'ok' : 'bad'}>
-                {house.is_active ? 'Aktif' : 'Nonaktif'}
-              </Badge>
-            </div>
-          )}
-
-          {house.withdrawal_until && (
-            <Banner tone="warning">
-              Masa henti obat: telur kandang ini tidak boleh dijual sampai{' '}
-              {formatDate(house.withdrawal_until)}.
-            </Banner>
-          )}
-          {house.active_flock ? (
-            <div className="muted">
-              Flock aktif: <strong>{house.active_flock.breed}</strong>, masuk{' '}
-              {formatDate(house.active_flock.placement_date)}, awal{' '}
-              {formatNumber(house.active_flock.initial_bird_count)} ekor, hidup sekarang{' '}
-              <strong>{formatNumber(house.active_flock.live_birds)} ekor</strong>
-            </div>
-          ) : (
-            <Banner tone="warning">Belum ada flock aktif. Pekerja belum bisa mencatat.</Banner>
-          )}
-
-          <div className="row">
-            <Button
-              variant="secondary"
-              onClick={() =>
-                setEditing({ id: house.id, name: house.name, capacity: String(house.capacity) })
-              }
-            >
-              Ubah kandang
-            </Button>
-            {house.active_flock ? (
-              <Button variant="secondary" onClick={() => setPendingEndFlock(house)}>
-                Akhiri flock
-              </Button>
-            ) : (
-              house.is_active && <Button onClick={() => setFlockFor(house)}>Tambah flock</Button>
-            )}
-            <Button
-              variant={house.is_active ? 'danger' : 'secondary'}
-              onClick={() => toggleHouse(house)}
-            >
-              {house.is_active ? 'Nonaktifkan' : 'Aktifkan'}
-            </Button>
-          </div>
-
-          {flockFor?.id === house.id && (
-            <form className="stack" onSubmit={createFlock}>
-              <h3>Flock baru untuk {house.name}</h3>
-              <label>
-                Strain / jenis ayam
-                <input
-                  value={flockForm.breed}
-                  onChange={(e) => setFlockForm({ ...flockForm, breed: e.target.value })}
-                  required
-                />
-              </label>
-              <label>
-                Tanggal masuk kandang
-                <input
-                  type="date"
-                  value={flockForm.placement_date}
-                  onChange={(e) => setFlockForm({ ...flockForm, placement_date: e.target.value })}
-                  required
-                />
-              </label>
-              <label>
-                Jumlah ayam awal (ekor)
-                <input
-                  type="number"
-                  inputMode="numeric"
-                  min={1}
-                  value={flockForm.initial_bird_count}
-                  onChange={(e) =>
-                    setFlockForm({ ...flockForm, initial_bird_count: e.target.value })
+                <Button
+                  variant="secondary"
+                  onClick={() =>
+                    setEditing({ id: house.id, name: house.name, capacity: String(house.capacity) })
                   }
-                  required
-                />
-              </label>
-              <div className="row">
-                <Button type="submit">Simpan flock</Button>
-                <Button type="button" variant="secondary" onClick={() => setFlockFor(null)}>
-                  Batal
+                >
+                  Ubah kandang
+                </Button>
+                {house.active_flock ? (
+                  <Button variant="secondary" onClick={() => setPendingEndFlock(house)}>
+                    Akhiri flock
+                  </Button>
+                ) : (
+                  house.is_active && <Button onClick={() => setFlockFor(house)}>Tambah flock</Button>
+                )}
+                <Button
+                  variant={house.is_active ? 'danger' : 'secondary'}
+                  onClick={() => toggleHouse(house)}
+                >
+                  {house.is_active ? 'Nonaktifkan' : 'Aktifkan'}
                 </Button>
               </div>
-            </form>
-          )}
-        </Card>
-      ))}
 
-      <Card>
-        <form className="stack" onSubmit={createHouse}>
-          <h2>Tambah kandang</h2>
-          <label>
-            Nama kandang
-            <input
-              value={newHouse.name}
-              onChange={(e) => setNewHouse({ ...newHouse, name: e.target.value })}
-              required
-            />
-          </label>
-          <label>
-            Kapasitas (ekor)
-            <input
-              type="number"
-              inputMode="numeric"
-              min={1}
-              value={newHouse.capacity}
-              onChange={(e) => setNewHouse({ ...newHouse, capacity: e.target.value })}
-              required
-            />
-          </label>
-          <Button type="submit" size="lg" fullWidth>
-            Tambah kandang
-          </Button>
-        </form>
-      </Card>
+              {flockFor?.id === house.id && (
+                <form className="stack" onSubmit={createFlock}>
+                  <h3>Flock baru untuk {house.name}</h3>
+                  <label>
+                    Strain / jenis ayam
+                    <input
+                      value={flockForm.breed}
+                      onChange={(e) => setFlockForm({ ...flockForm, breed: e.target.value })}
+                      required
+                    />
+                  </label>
+                  <label>
+                    Tanggal masuk kandang
+                    <input
+                      type="date"
+                      value={flockForm.placement_date}
+                      onChange={(e) =>
+                        setFlockForm({ ...flockForm, placement_date: e.target.value })
+                      }
+                      required
+                    />
+                  </label>
+                  <label>
+                    Jumlah ayam awal (ekor)
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min={1}
+                      value={flockForm.initial_bird_count}
+                      onChange={(e) =>
+                        setFlockForm({ ...flockForm, initial_bird_count: e.target.value })
+                      }
+                      required
+                    />
+                  </label>
+                  <div className="row">
+                    <Button type="submit">Simpan flock</Button>
+                    <Button type="button" variant="secondary" onClick={() => setFlockFor(null)}>
+                      Batal
+                    </Button>
+                  </div>
+                </form>
+              )}
+            </Card>
+          ))}
+        </div>
+      </StickyPanel>
 
       <ConfirmSheet
         open={pendingEndFlock !== null}

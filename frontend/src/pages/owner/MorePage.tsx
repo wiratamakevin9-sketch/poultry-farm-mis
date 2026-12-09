@@ -10,6 +10,7 @@ import {
   Users,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { PageHeader } from '../../components/ui'
 
 const ITEMS = [
   {
@@ -62,12 +63,16 @@ const ITEMS = [
   },
 ]
 
-/** Pages the owner uses less often, so the phone bottom bar stays clean (PRD §7.3). */
+/** Pages the owner uses less often, so the phone bottom bar stays clean. */
 export default function MorePage() {
   return (
     <div className="stack">
-      <h1 style={{ marginBottom: 4 }}>Lainnya</h1>
-      <div>
+      <PageHeader
+        eyebrow="SEMUA MENU PEMILIK"
+        title="Lainnya"
+        subtitle="Kelola profil peternakan, kandang, pengguna, jadwal, biosekuriti, dan asisten AI."
+      />
+      <div className="cards-grid">
         {ITEMS.map((item) => (
           <Link key={item.to} to={item.to} className="house-button">
             <span className="row" style={{ flexWrap: 'nowrap' }}>

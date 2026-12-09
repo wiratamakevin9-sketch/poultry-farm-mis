@@ -1,8 +1,9 @@
+import { Wheat } from 'lucide-react'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { api } from '../../api/client'
 import type { FeedBatch, FeedStock } from '../../api/types'
 import NumberField from '../../components/NumberField'
-import { Badge, Banner, Button, Card } from '../../components/ui'
+import { Badge, Banner, Button, Card, StatCard } from '../../components/ui'
 import { farmDate } from '../../lib/farmDate'
 import { formatDate, formatNumber } from '../../lib/format'
 import { parseDecimal } from '../../lib/validation'
@@ -62,8 +63,17 @@ export default function FeedSection({ onChange }: { onChange: () => void }) {
           expiry_date: purchase.expiry_date || null,
         }),
       })
-      setMessage({ kind: 'success', text: `Pembelian ${formatNumber(kg ?? 0, 1)} kg pakan dicatat.` })
-      setPurchase({ ...purchase, quantity_kg: '', price_total: '', batch_code: '', expiry_date: '' })
+      setMessage({
+        kind: 'success',
+        text: `Pembelian ${formatNumber(kg ?? 0, 1)} kg pakan dicatat.`,
+      })
+      setPurchase({
+        ...purchase,
+        quantity_kg: '',
+        price_total: '',
+        batch_code: '',
+        expiry_date: '',
+      })
       await load()
       onChange()
     } catch (err) {
@@ -109,29 +119,42 @@ export default function FeedSection({ onChange }: { onChange: () => void }) {
 
   return (
     <div className="stack">
-      <h2 style={{ fontSize: 'var(--font-size-h1)', marginBottom: 0 }}>Stok &amp; Batch Pakan</h2>
+      <div>
+        <span className="eyebrow">UC14 · STOK PAKAN &amp; BATCH FIFO</span>
+        <h2>Stok &amp; Batch Pakan</h2>
+      </div>
       {message && (
         <Banner tone={message.kind === 'success' ? 'success' : 'error'}>{message.text}</Banner>
       )}
       {feed && (
-        <Card className={`stock-card ${feed.low ? 'stock-card--held' : ''}`}>
-          <span className="muted">Total sisa pakan</span>
-          <strong data-testid="feed-stock">{formatNumber(Number(feed.stock_kg), 1)} kg</strong>
-          <span className="muted">
-            Pemakaian rata-rata 7 hari: {formatNumber(Number(feed.per_day_kg), 1)} kg/hari
-          </span>
+        <div className="kpi-grid">
+          <StatCard
+            label="Total sisa pakan"
+            value={
+              <span data-testid="feed-stock">{formatNumber(Number(feed.stock_kg), 1)} kg</span>
+            }
+            hint={`Pemakaian rata-rata 7 hari: ${formatNumber(Number(feed.per_day_kg), 1)} kg/hari`}
+            tone={feed.low ? 'bad' : 'ok'}
+            icon={<Wheat size={18} aria-hidden />}
+          />
           {feed.days_left !== null && (
-            <span>
-              Cukup untuk sekitar{' '}
-              <strong>{formatNumber(Math.max(0, feed.days_left), 1)} hari</strong>
-            </span>
+            <StatCard
+              label="Estimasi kecukupan"
+              value={`${formatNumber(Math.max(0, feed.days_left), 1)} hari`}
+              hint={
+                feed.low
+                  ? 'Stok pakan menipis (kurang dari batas aman). Segera beli pakan.'
+                  : 'Stok dalam batas aman'
+              }
+              tone={feed.low ? 'bad' : 'ok'}
+            />
           )}
-          {feed.low && (
-            <Banner tone="error">
-              Stok pakan menipis (kurang dari batas aman). Segera beli pakan.
-            </Banner>
-          )}
-        </Card>
+        </div>
+      )}
+      {feed?.low && (
+        <Banner tone="error">
+          Stok pakan menipis (kurang dari batas aman). Segera beli pakan.
+        </Banner>
       )}
 
       {batches.length > 0 && (
@@ -142,7 +165,7 @@ export default function FeedSection({ onChange }: { onChange: () => void }) {
               const rem = Number(b.remaining_kg)
               return (
                 <li key={b.id} className="stack stack--tight">
-                  <div className="row row--between">
+                  <div className="row--between">
                     <strong>
                       {b.feed_type}
                       {b.batch_code ? ` · ${b.batch_code}` : ''}
@@ -152,7 +175,8 @@ export default function FeedSection({ onChange }: { onChange: () => void }) {
                     </Badge>
                   </div>
                   <span className="muted">
-                    Masuk {formatDate(b.received_date)} · Awal {formatNumber(Number(b.quantity_kg), 1)} kg
+                    Masuk {formatDate(b.received_date)} · Awal{' '}
+                    {formatNumber(Number(b.quantity_kg), 1)} kg
                     {b.supplier && ` · ${b.supplier}`}
                     {b.expiry_date && ` · Kedaluwarsa ${formatDate(b.expiry_date)}`}
                   </span>
@@ -201,104 +225,110 @@ export default function FeedSection({ onChange }: { onChange: () => void }) {
         </Card>
       )}
 
-      <Card>
-        <form className="stack" onSubmit={submitPurchase}>
-          <h2>Catat pembelian pakan (batch baru)</h2>
-          <div className="grid-2">
-            <label>
-              Tanggal terima
-              <input
-                type="date"
-                value={purchase.received_date}
-                max={today}
-                required
-                onChange={(e) => setPurchase({ ...purchase, received_date: e.target.value })}
-              />
-            </label>
-            <label>
-              Jenis pakan
-              <input
-                value={purchase.feed_type}
-                maxLength={100}
-                required
-                onChange={(e) => setPurchase({ ...purchase, feed_type: e.target.value })}
-              />
-            </label>
-          </div>
-          <div className="grid-2">
-            <label>
-              <span>
-                Kode batch / lot <span className="muted">– opsional</span>
-              </span>
-              <input
-                value={purchase.batch_code}
-                maxLength={100}
-                placeholder="Contoh: LOT-2026-12"
-                onChange={(e) => setPurchase({ ...purchase, batch_code: e.target.value })}
-              />
-            </label>
-            <label>
-              <span>
-                Pemasok <span className="muted">– opsional</span>
-              </span>
-              <input
-                value={purchase.supplier}
-                maxLength={100}
-                onChange={(e) => setPurchase({ ...purchase, supplier: e.target.value })}
-              />
-            </label>
-          </div>
-          <NumberField
-            id="feed-kg"
-            label="Jumlah"
-            unit="kg"
-            decimal
-            value={purchase.quantity_kg}
-            onChange={(v) => setPurchase({ ...purchase, quantity_kg: v })}
-          />
-          <div className="grid-2">
+      <div className="grid-2">
+        <Card>
+          <form className="stack" onSubmit={submitPurchase}>
+            <h2>Catat pembelian pakan (batch baru)</h2>
+            <div className="grid-2">
+              <label>
+                Tanggal terima
+                <input
+                  type="date"
+                  value={purchase.received_date}
+                  max={today}
+                  required
+                  onChange={(e) => setPurchase({ ...purchase, received_date: e.target.value })}
+                />
+              </label>
+              <label>
+                Jenis pakan
+                <input
+                  value={purchase.feed_type}
+                  maxLength={100}
+                  required
+                  onChange={(e) => setPurchase({ ...purchase, feed_type: e.target.value })}
+                />
+              </label>
+            </div>
+            <div className="grid-2">
+              <label>
+                <span>
+                  Kode batch / lot <span className="muted">– opsional</span>
+                </span>
+                <input
+                  value={purchase.batch_code}
+                  maxLength={100}
+                  placeholder="Contoh: LOT-2026-12"
+                  onChange={(e) => setPurchase({ ...purchase, batch_code: e.target.value })}
+                />
+              </label>
+              <label>
+                <span>
+                  Pemasok <span className="muted">– opsional</span>
+                </span>
+                <input
+                  value={purchase.supplier}
+                  maxLength={100}
+                  onChange={(e) => setPurchase({ ...purchase, supplier: e.target.value })}
+                />
+              </label>
+            </div>
             <NumberField
-              id="feed-price"
-              label="Total harga"
-              unit="Rp"
+              id="feed-kg"
+              label="Jumlah"
+              unit="kg"
               decimal
-              optional
-              value={purchase.price_total}
-              onChange={(v) => setPurchase({ ...purchase, price_total: v })}
+              value={purchase.quantity_kg}
+              onChange={(v) => setPurchase({ ...purchase, quantity_kg: v })}
             />
-            <label>
-              <span>
-                Kedaluwarsa <span className="muted">– opsional</span>
-              </span>
-              <input
-                type="date"
-                value={purchase.expiry_date}
-                onChange={(e) => setPurchase({ ...purchase, expiry_date: e.target.value })}
+            <div className="grid-2">
+              <NumberField
+                id="feed-price"
+                label="Total harga"
+                unit="Rp"
+                decimal
+                optional
+                value={purchase.price_total}
+                onChange={(v) => setPurchase({ ...purchase, price_total: v })}
               />
-            </label>
-          </div>
-          <Button type="submit" size="lg" fullWidth disabled={kg === null || kg <= 0}>
-            Simpan pembelian
-          </Button>
-        </form>
-      </Card>
+              <label>
+                <span>
+                  Kedaluwarsa <span className="muted">– opsional</span>
+                </span>
+                <input
+                  type="date"
+                  value={purchase.expiry_date}
+                  onChange={(e) => setPurchase({ ...purchase, expiry_date: e.target.value })}
+                />
+              </label>
+            </div>
+            <Button type="submit" size="lg" fullWidth disabled={kg === null || kg <= 0}>
+              Simpan pembelian
+            </Button>
+          </form>
+        </Card>
 
-      <Card>
-        <form className="stack" onSubmit={submitCount}>
-          <h2>Timbang total pakan di gudang</h2>
-          <NumberField
-            id="feed-count"
-            label="Pakan sebenarnya"
-            unit="kg"
-            decimal
-            value={counted}
-            onChange={setCounted}
-          />
-          <Button type="submit" size="lg" fullWidth disabled={parseDecimal(counted) === null}>
-            Simpan hasil timbang
-          </Button>
-        </form>
-      </Card>
+        <Card>
+          <form className="stack" onSubmit={submitCount}>
+            <h2>Timbang total pakan di gudang</h2>
+            <p className="muted">
+              Cocokkan catatan stok dengan hasil timbang fisik di gudang agar sisa pakan selalu
+              akurat.
+            </p>
+            <NumberField
+              id="feed-count"
+              label="Pakan sebenarnya"
+              unit="kg"
+              decimal
+              value={counted}
+              onChange={setCounted}
+            />
+            <Button type="submit" size="lg" fullWidth disabled={parseDecimal(counted) === null}>
+              Simpan hasil timbang
+            </Button>
+          </form>
+        </Card>
+      </div>
     </div>
   )
 }

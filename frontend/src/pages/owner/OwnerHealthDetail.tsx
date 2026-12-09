@@ -4,7 +4,16 @@ import { useParams } from 'react-router-dom'
 import { api, apiBlob } from '../../api/client'
 import type { OwnerObservation } from '../../api/types'
 import AuthImage from '../../components/AuthImage'
-import { Badge, Banner, Button, Card, PageHeader, Skeleton } from '../../components/ui'
+import {
+  Badge,
+  Banner,
+  Button,
+  Card,
+  GlassCard,
+  PageHeader,
+  Skeleton,
+  StickyPanel,
+} from '../../components/ui'
 import { formatDate, formatDateTime, formatNumber } from '../../lib/format'
 import { downloadBlob, emailLink, sharePdf, whatsappLink } from '../../lib/share'
 import { STATUS_LABELS, SYMPTOMS } from '../../lib/symptoms'
@@ -98,55 +107,11 @@ export default function OwnerHealthDetail() {
       setObservation(next)
     }, `Ditandai sudah dikirim ke dokter hewan lewat ${CHANNELS[via]}.`)
 
-  return (
-    <div className="stack">
-      <PageHeader
-        title={`${o.house_name} · ${day}`}
-        backTo="/pemilik/kesehatan"
-        badge={<Badge tone={o.status === 'CLOSED' ? 'ok' : 'info'}>{STATUS_LABELS[o.status]}</Badge>}
-      />
-
-      {message && (
-        <Banner tone={message.kind === 'success' ? 'success' : 'error'}>{message.text}</Banner>
-      )}
-
-      <Card stack>
-        <div className="muted">
-          {formatDateTime(o.observed_at)} WITA · dilaporkan oleh {o.created_by_name}
-          {o.affected_count !== null && ` · perkiraan ${formatNumber(o.affected_count)} ekor terkena`}
-        </div>
-        <div>
-          <strong>Gejala yang terlihat</strong>
-          <ul style={{ margin: '6px 0 0', paddingLeft: 22 }}>
-            {o.symptoms.map((code) => (
-              <li key={code}>{SYMPTOMS[code] ?? code}</li>
-            ))}
-            {o.other_symptoms && <li>Lainnya: {o.other_symptoms}</li>}
-          </ul>
-        </div>
-        {o.notes && (
-          <div>
-            <strong>Catatan pekerja</strong>
-            <p style={{ margin: '4px 0 0' }}>{o.notes}</p>
-          </div>
-        )}
-        <Banner tone="warning">
-          Ini bukan diagnosis. Hubungi dokter hewan untuk pemeriksaan dan saran pengobatan.
-        </Banner>
-      </Card>
-
-      {o.photo_ids.length > 0 ? (
-        <Card className="photo-grid" aria-label="Foto">
-          {o.photo_ids.map((photoId, i) => (
-            <AuthImage key={photoId} photoId={photoId} alt={`Foto ${i + 1} ${o.house_name}`} />
-          ))}
-        </Card>
-      ) : (
-        <p className="muted">Foto belum terkirim dari HP pekerja.</p>
-      )}
-
-      <Card stack>
-        <h2 style={{ margin: 0 }}>Teruskan ke dokter hewan</h2>
+  const actionAside = (
+    <>
+      <GlassCard stack>
+        <span className="eyebrow">TERUSKAN KE DOKTER HEWAN</span>
+        <h2>Kirim laporan PDF</h2>
         <Button
           size="lg"
           fullWidth
@@ -173,7 +138,7 @@ export default function OwnerHealthDetail() {
         </Button>
         <div className="row">
           <a
-            className="button secondary"
+            className="ui-btn ui-btn--secondary"
             href={whatsappLink(summary)}
             target="_blank"
             rel="noreferrer"
@@ -182,14 +147,14 @@ export default function OwnerHealthDetail() {
             <span>Buka WhatsApp Web</span>
           </a>
           <a
-            className="button secondary"
+            className="ui-btn ui-btn--secondary"
             href={emailLink(`Laporan kesehatan ayam ${o.house_name}`, summary)}
           >
             <Mail size={18} aria-hidden />
             <span>Tulis email</span>
           </a>
         </div>
-        <p className="muted" style={{ margin: 0 }}>
+        <p className="muted">
           Di HP, “Bagikan PDF” langsung membuka WhatsApp atau email dengan PDF terlampir. Di
           komputer, unduh PDF lalu lampirkan di WhatsApp Web atau email.
         </p>
@@ -203,14 +168,15 @@ export default function OwnerHealthDetail() {
             ))}
           </div>
           {o.forwarded_at && (
-            <p className="muted" style={{ margin: 0 }}>
+            <p className="muted">
               Dikirim {formatDateTime(o.forwarded_at)} lewat {CHANNELS[o.forwarded_via ?? 'OTHER']}.
             </p>
           )}
         </div>
-      </Card>
+      </GlassCard>
 
-      <Card stack>
+      <GlassCard stack>
+        <span className="eyebrow">TINDAK LANJUT</span>
         <label htmlFor="advice">
           Saran dokter hewan
           <textarea
@@ -253,7 +219,69 @@ export default function OwnerHealthDetail() {
             Tandai selesai
           </Button>
         )}
-      </Card>
+      </GlassCard>
+    </>
+  )
+
+  return (
+    <div className="stack">
+      <PageHeader
+        eyebrow="LAPORAN GEJALA PEKERJA"
+        title={`${o.house_name} · ${day}`}
+        backTo="/pemilik/kesehatan"
+        badge={<Badge tone={o.status === 'CLOSED' ? 'ok' : 'info'}>{STATUS_LABELS[o.status]}</Badge>}
+      />
+
+      {message && (
+        <Banner tone={message.kind === 'success' ? 'success' : 'error'}>{message.text}</Banner>
+      )}
+
+      <StickyPanel aside={actionAside}>
+        <Card stack>
+          <div className="muted">
+            {formatDateTime(o.observed_at)} WITA · dilaporkan oleh {o.created_by_name}
+            {o.affected_count !== null &&
+              ` · perkiraan ${formatNumber(o.affected_count)} ekor terkena`}
+          </div>
+          <div>
+            <strong>Gejala yang terlihat</strong>
+            <ul style={{ margin: '8px 0 0', paddingLeft: 22 }}>
+              {o.symptoms.map((code) => (
+                <li key={code}>{SYMPTOMS[code] ?? code}</li>
+              ))}
+              {o.other_symptoms && <li>Lainnya: {o.other_symptoms}</li>}
+            </ul>
+          </div>
+          {o.notes && (
+            <div>
+              <strong>Catatan pekerja</strong>
+              <p style={{ marginTop: 4 }}>{o.notes}</p>
+            </div>
+          )}
+          <Banner tone="warning">
+            Ini bukan diagnosis. Hubungi dokter hewan untuk pemeriksaan dan saran pengobatan.
+          </Banner>
+        </Card>
+
+        {o.photo_ids.length > 0 ? (
+          <Card stack aria-label="Foto">
+            <h2>Foto dari pekerja</h2>
+            <div className="photo-grid">
+              {o.photo_ids.map((photoId, i) => (
+                <AuthImage
+                  key={photoId}
+                  photoId={photoId}
+                  alt={`Foto ${i + 1} ${o.house_name}`}
+                />
+              ))}
+            </div>
+          </Card>
+        ) : (
+          <Card>
+            <p className="muted">Foto belum terkirim dari HP pekerja.</p>
+          </Card>
+        )}
+      </StickyPanel>
     </div>
   )
 }

@@ -43,6 +43,7 @@ export default function OwnerConflictsPage() {
   return (
     <div className="stack">
       <PageHeader
+        eyebrow="SINKRONISASI DATA"
         title="Data bentrok"
         subtitle="Pekerja menyelesaikan data bentrok di HP masing-masing sampai batas waktu (hari berikutnya). Setelah itu, konflik yang belum selesai muncul di sini."
         backTo="/pemilik/lainnya"
@@ -60,20 +61,22 @@ export default function OwnerConflictsPage() {
         )
       )}
 
-      {mine.map((conflict) => (
-        <ConflictCard
-          key={conflict.id}
-          conflict={conflict}
-          liveBirds={null}
-          deviceLabel={`Data ${conflict.submitted_by_name}`}
-          takeLabel={`Pakai data ${conflict.submitted_by_name}`}
-          lockedMessage=""
-          onResolve={resolver(conflict)}
-        />
-      ))}
+      <div className="cards-grid">
+        {mine.map((conflict) => (
+          <ConflictCard
+            key={conflict.id}
+            conflict={conflict}
+            liveBirds={null}
+            deviceLabel={`Data ${conflict.submitted_by_name}`}
+            takeLabel={`Pakai data ${conflict.submitted_by_name}`}
+            lockedMessage=""
+            onResolve={resolver(conflict)}
+          />
+        ))}
+      </div>
 
       {waiting.length > 0 && (
-        <Card>
+        <Card stack>
           <h2>Menunggu pekerja</h2>
           <ul className="item-list">
             {waiting.map((c) => (
