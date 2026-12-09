@@ -55,11 +55,14 @@ External: Weather API (day's weather, when online).
 
 ## Rules
 - UI text in Bahasa Indonesia. Code, comments, commits and docs in English.
-- Mobile-first: usable on a 360 px wide screen, large touch targets (min 48 px),
-  numeric keyboard for number fields.
-- UI is modern and very simple for adults with little technical experience and teenagers
-  (docs/prd.md section 7): base text 18 px, words with icons, everyday Indonesian, AA
-  contrast, shared components, fonts and icons bundled (works offline).
+- Responsive UI (docs/prd.md section 7, Redesign V2): full-width desktop glassmorphism app
+  (>= 1280 px floating glass sidebar + topbar, 1024-1279 px compact sidebar, 768-1023 px
+  tablet drawer, < 768 px phone-first single column with floating glass bottom bar and
+  min 48 px touch targets; >= 40 px on desktop; numeric keyboard for numbers). Green-only
+  brand palette via CSS tokens in `frontend/src/styles/tokens.css`, bundled Plus Jakarta
+  Sans + Lucide icons (no CDN, offline-ready), base text 18 px, words + icons together,
+  everyday Indonesian, AA >= 4.5:1 contrast on blended glass, blur restricted to shell/hero/
+  stat/modal surfaces (never repeated list/table rows), shared UI primitives only.
 - Every record created on a device has a client-generated UUID, so syncing twice never
   creates duplicates (idempotent sync).
 - Never lose a record: if sync fails, it stays in the queue and retries.

@@ -21,8 +21,13 @@ Non-negotiable rules (details in CLAUDE.md):
 - Before a large change: show a short plan and wait for approval. After each step: run
   the tests (backend `uv run pytest`, frontend `npm test`, e2e `npm run test:e2e`) and
   report what passed, what failed and what is untested. Do not invent requirements.
-- UI (docs/prd.md section 7): modern and very simple, for adults with little technical
-  experience and teenagers. Base text 18 px, touch targets of at least 48 px, words and
-  icons together, everyday Indonesian, AA contrast, no CDN assets (it must work offline).
-  Use the shared components; no page styles its own buttons or inputs.
+- UI (docs/prd.md section 7, Redesign V2): full-width desktop glassmorphism app (>= 1280 px
+  floating glass sidebar + topbar, fluid grid, sticky panels, master-detail, real tables)
+  that adapts cleanly down to tablet drawer (768-1023 px) and phone-first single column
+  (< 768 px floating glass bottom bar, 48 px+ targets, 56 px primary buttons, higher-opacity
+  sunlight-safe glass). Green-only brand tokens in `frontend/src/styles/tokens.css`, bundled
+  Plus Jakarta Sans (no CDN, works offline), base text 18 px, words + icons together,
+  everyday Indonesian, AA >= 4.5:1 contrast, blur only on shell/hero/stat/modals (never on
+  repeated list/table rows). Use shared components in `frontend/src/components/ui/`; no page
+  styles its own buttons, inputs, or colours.
 - Do not change the tech stack without asking.

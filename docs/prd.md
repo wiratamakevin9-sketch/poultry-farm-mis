@@ -282,97 +282,73 @@ Relationships and data flow in the diagram:
   Mortality = dead / birds at the start of the period x 100. Live birds = flock initial count
   minus dead and culled before that day.
 
-## 7. UI/UX redesign (applies to all screens)
+## 7. UI/UX Design System (Redesign V2 — applies to all screens)
 
-Goal: a modern, calm and **very simple** interface that adults with little technical
-experience (bapak-bapak, ibu-ibu) and teenagers can use outdoors on a cheap phone without
-help. Behaviour, offline logic and data rules do not change; only the look, wording,
-navigation and layout.
+Goal: a modern, luminous glassmorphism web application that uses the full desktop viewport
+cleanly for owners while staying ultra-simple, sunlit-readable, and phone-first for workers on
+low-cost Android devices. Behaviour, offline logic, sync, and data rules never change.
 
-### 7.1 Principles
-1. One main thing per screen. Few choices, the next step is obvious.
-2. Big and readable: base text 18 px (never below 16 px), headings 24 to 28 px, numbers in
-   inputs 28 px, line height 1.5 or more.
-3. Big targets: at least 48 px; primary buttons 56 px high and full width on phones; at
-   least 12 px between targets (wet or dirty hands, sunlight).
-4. Words and icons together. Never an icon alone, never colour alone.
-5. Everyday Indonesian, short sentences, no English jargon ("Kirim data", not "Sync").
-   Explain farm terms where they appear (for example "Produksi telur (HDP)").
-6. High contrast (WCAG 2.2 AA, text at least 4.5:1), readable in sunlight.
-7. Always show the state in friendly words: online or offline, saved on this phone, waiting
-   to be sent, sent.
-8. Forgiving: confirm destructive actions in plain words ("Ya, hapus" / "Batal"), keep what
-   the user typed on errors, say how to fix an error.
-9. Light on cheap phones: no heavy animation, bundled fonts and icons (no CDN: it must work
-   offline), respect `prefers-reduced-motion`.
-10. Consistent: the same pattern for the same thing everywhere.
+### 7.1 Layout & responsive architecture
+- **Desktop (`>= 1280 px`):** full-width app shell — floating glass left sidebar (inset `16 px`,
+  radius `28 px`, brand top, navigation with icon + label, online/sync status chip and "Keluar"
+  at the bottom), floating glass top bar (page title, connection chip, pending sync count, text
+  size and profile menu), and fluid content area (`padding: 32–48 px`, `max-width: 1680 px` on
+  ultra-wide screens) with 12-column / adaptive CSS grids, sticky right panels (`StickyPanel`),
+  real sticky-header tables (`DataTable`), filter bars (`FilterBar` with search + chips),
+  master-detail views (`MasterDetail`), and two-column forms with sticky live summaries.
+- **Compact desktop (`1024–1279 px`):** compact floating glass sidebar (icons with expand
+  toggle), fluid workspace, sticky panels active.
+- **Tablet (`768–1023 px`):** sidebar becomes a slide-over glass drawer (`NavDrawer`); 2-column
+  adaptive grids.
+- **Phone (`< 768 px`):** single column, floating glass bottom tab bar (`BottomNav`, safe-area
+  aware), sticky action bar above it, tables automatically render as solid translucent cards,
+  forms stack, and right panels stack below. Worker screens remain phone-first (3-step daily
+  record, large numeric fields, tray helper, sync status always visible) and expand to two
+  columns with a live HDP/feed summary panel on desktop.
 
-### 7.2 Visual language
-- Light theme. Brand green #15803d (primary), warm off-white background, white cards with
-  16 px radius and a soft shadow, generous spacing (16 or 24 px).
-- One warning colour (amber), one danger colour (red); every status has an icon and a word.
-- Typography: one family, self-hosted variable font (for example Inter or Plus Jakarta Sans)
-  or the system font; sizes from a small scale defined as tokens.
-- Icons: one bundled set (for example Lucide), 24 px, with labels.
-- All values are CSS variables (colour, spacing, radius, font sizes) in one file.
-- Text size setting in the profile menu: Normal, Besar, Sangat besar (stored locally, scales
-  the whole app).
+### 7.2 Visual style, colour & glass discipline
+- **Background:** mint-white `#f4faf6` with 2–3 large, static, blurred green radial gradient
+  shapes (no background animation).
+- **Glass surface:** `rgba(255,255,255,0.64)` with `backdrop-filter: blur(20px) saturate(140%)`,
+  `1px solid rgba(255,255,255,0.72)` border, soft green-tinted shadow
+  `0 8px 32px rgba(20,83,45,0.10)`, radius `20–28 px`.
+- **Performance & sunlight discipline:** blur is applied ONLY to shell chrome (sidebar, top bar,
+  drawers, modals, hero cards, and KPI `StatCard`s). Repeated list items, table rows, and dense
+  cards use solid translucent surfaces without blur for smooth speed on cheap Android phones. On
+  phones (`< 768 px`), glass uses higher opacity (`>= 0.88`) and smaller blur (`<= 10 px`) for
+  readability in outdoor sunlight. Opaque fallbacks are provided for
+  `@supports not (backdrop-filter: blur(1px))` and `prefers-reduced-transparency`.
+- **Green-only brand palette (CSS tokens in `frontend/src/styles/tokens.css`, zero hard-coded
+  colours in components):** `--green-900 #14532d`, `--green-800 #166534`, `--green-700 #15803d`
+  (primary), `--green-600 #16a34a`, `--green-100 #dcfce7`, `--green-50 #f0fdf4`; ink `#0f1f14`,
+  muted ink `#3f5446`; warning `#b45309` on `#fffbeb`; danger `#b91c1c` on `#fef2f2`; info
+  `#1d4ed8` on `#eff6ff`.
+- **Typography & spacing:** self-hosted `@fontsource-variable/plus-jakarta-sans` (no CDN,
+  precached offline), base `18 px` with `Normal` / `Besar` / `Sangat besar` text-size setting,
+  tight display headings (`clamp(28px, 3vw, 44px)`), uppercase green-dot eyebrow labels above
+  section headings, pill buttons and chips (`white-space: nowrap` on badges/chips, `flex-wrap`
+  on containers), generous spacing scale (`4/8/12/16/24/32/48/64 px`), calm transitions
+  (`150–200 ms`, disabled under `prefers-reduced-motion`).
+- **Icons:** bundled `lucide-react` icons always paired with everyday Bahasa Indonesia labels.
 
-### 7.3 Navigation
-- Worker, bottom tab bar (4 tabs, icon + label): Beranda, Catat, Lapor Ayam, Biosekuriti.
-  Top bar: farm name, connection chip ("Online", "Tidak ada sinyal"), menu (Ukuran huruf,
-  Keluar).
-- Owner, phone: bottom tab bar (5 tabs): Beranda (dashboard), Catatan, Kesehatan (with the
-  "Baru" badge), Stok & Jual, Lainnya (Jadwal, Peternakan, Pengguna, Konflik, Asisten).
-  Owner, 768 px and wider: side navigation with the same entries.
-- Never more than two levels. A back button on every inner screen.
+### 7.3 Shared components (no page styles its own buttons, inputs, or colours)
+`AppShell` (`SideNav`, `TopBar`, `BottomNav`, `NavDrawer`), `GlassCard`, `Card`, `StatCard`,
+`PageHeader` (with eyebrow & actions), `FilterBar`, `DataTable` (sticky table on tablet/desktop,
+cards on phones), `MasterDetail`, `StickyPanel`, `Field`, `NumberInput`, `Select`, `Button`,
+`LinkButton`, `Badge`, `Banner`, `Stepper`, `EmptyState`, `ConfirmSheet`, `Toast`, `Skeleton`,
+`PhotoPicker`.
 
-### 7.4 Key screens
-- **Login and registration:** one big form, show-password toggle, plain error text.
-- **Worker home:** greeting, connection and "menunggu dikirim" chip, "Tugas hari ini" cards
-  (vaccination, medicine, biosecurity) each with one big button, then large action tiles:
-  "Catat telur & pakan", "Foto buku catatan", "Rekam suara", "Lapor ayam sakit", "Catat
-  kebersihan"; below, the houses with a status badge (Belum diisi, Menunggu dikirim, Sudah
-  terkirim).
-- **Daily record:** three steps with a progress indicator: 1 Telur (tray helper), 2 Pakan &
-  air (batch), 3 Ayam (mati, afkir); then "Periksa & simpan" with a summary and the live HDP;
-  large numeric fields (optional minus and plus buttons); sticky Save button; success screen
-  with a big check mark: "Tersimpan di HP. Akan dikirim saat ada sinyal."
-- **Health report, notebook photo review, voice note review:** same step pattern, one
-  question per step, big camera button, thumbnails with "Hapus foto".
-- **Owner home:** "Perlu perhatian" cards first (each a link), four KPI tiles (HDP, FCR,
-  Kematian, Telur per hari) with an arrow and "lebih baik / lebih buruk", then simple charts
-  with a table view button.
-- **Lists and tables:** cards on phones, tables only from 768 px; filters collapse into one
-  "Saring" button.
-- **Empty and error states:** a friendly sentence and one action.
-
-### 7.5 Components to build once and reuse
-Button (primary, secondary, danger; sizes), Card, Field (label, hint, error), NumberInput,
-Select, Badge and StatusChip (icon + text), Banner (info, warning, error, success),
-BottomNav, SideNav, TopBar, Stepper, EmptyState, ConfirmSheet (bottom sheet on phones),
-Toast, Skeleton, PhotoPicker, PageHeader. No page styles its own buttons or inputs.
-
-### 7.6 Accessibility
-Visible focus; every input has a label; errors tied to their field and announced
-(`aria-live`); layouts work at 200 % zoom and large system font without sideways scrolling;
-`lang="id"`; no information by colour alone; reduced-motion respected.
-
-### 7.7 Process
-Phase U (section 12): first propose the design system (tokens, components) and redesign three
-representative screens (worker home, daily record, owner dashboard); take screenshots at
-360, 768 and 1280 px; wait for approval; then roll out screen by screen. Every later phase
-uses the same components.
-
-### 7.8 Acceptance
-- All existing tests still pass (selectors updated only where the markup changed).
-- Automated checks: touch targets at least 48 px on worker screens at 360 px; no horizontal
-  scroll at 360, 768 and 1280 px; axe-core (via Playwright) reports no serious or critical
-  violation; fonts and icons load offline.
-- Before and after screenshots saved in `docs/ui/`.
-- Usability script with five tasks (record eggs and feed, report sick chickens, confirm a
-  vaccination, find the egg stock, read this week's HDP), tried by at least three people of
-  the target audience without help; problems noted in `docs/ui/usability-notes.md`.
+### 7.4 Accessibility & verification
+- Text contrast `>= 4.5:1` measured against real blended glass surfaces (`axe-core` reports zero
+  serious or critical violations).
+- Touch targets `>= 48 px` on phone widths (`< 768 px`, primary buttons `56 px`), `>= 40 px` on
+  desktop.
+- Zero horizontal scroll, zero container overflow, and zero overlapping sibling interactive
+  elements verified by Playwright (`frontend/e2e/layout-v2.spec.ts`) across `320, 360, 390, 412,
+  768, 1024, 1280, 1440, and 1920 px`.
+- Bundled fonts and icons load offline with zero external CDN requests.
+- Before/after screenshots saved in `docs/ui/before-v2/` and `docs/ui/after-v2/` at 390, 1280,
+  and 1920 px.
 
 ## 8. Technology
 
