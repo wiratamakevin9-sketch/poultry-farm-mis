@@ -26,6 +26,7 @@ test('no horizontal scroll across 360, 768, and 1280 px viewports', async ({ pag
   await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible()
   for (const width of widths) {
     await page.setViewportSize({ width, height: 800 })
+    await page.waitForTimeout(150)
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth > window.innerWidth,
     )

@@ -1,10 +1,11 @@
 import { ApiError, api } from '../api/client'
-import type { DailyWeather, FeedBatch, House } from '../api/types'
+import type { BiosecurityActivity, DailyWeather, FeedBatch, House } from '../api/types'
 import {
   getMeta,
   setMeta,
   type Conflict,
   type FarmDb,
+  type LocalBiosecurity,
   type LocalObservation,
   type LocalPhoto,
   type LocalRecord,
@@ -35,6 +36,7 @@ interface PullResponse {
   treatments_today: TodayTreatment[]
   feed_batches?: FeedBatch[]
   weather?: DailyWeather[]
+  biosecurity?: BiosecurityActivity[]
 }
 
 /** Medicine being given today; shown in the worker's "Hari ini" panel. */
@@ -271,18 +273,67 @@ async function mergeVaccinations(db: FarmDb, server: PullResponse['vaccinations'
   }
 }
 
+/** Send biosecurity activities recorded on this phone. */
+export async function pushBiosecurity(db: FarmDb): Promise<void> {
+  const pending = await db.biosecurity.where('sync_status').equals('pending').toArray()
+  if (pending.length === 0) return
+  const { results } = await api<{ results: PushResult[] }>('/sync/biosecurity', {
+    method: 'POST',
+    body: JSON.stringify({
+      activities: pending.map((a) => ({
+        id: a.id,
+        house_id: a.house_id,
+        activity_type: a.activity_type,
+        performed_at: a.performed_at,
+        product_used: a.product_used,
+        notes: a.notes,
+      })),
+    }),
+  })
+  for (const result of results) {
+    await db.biosecurity.update(result.id, {
+      sync_status: result.status === 'accepted' ? 'synced' : 'rejected',
+      errors: result.status === 'rejected' ? result.errors : undefined,
+    })
+  }
+}
+
+async function mergeBiosecurity(db: FarmDb, server: BiosecurityActivity[]) {
+  for (const item of server) {
+    const existing = await db.biosecurity.get(item.id)
+    if (existing?.sync_status === 'pending') continue
+    await db.biosecurity.put({
+      id: item.id,
+      house_id: item.house_id,
+      activity_type: item.activity_type,
+      performed_at: item.performed_at,
+      product_used: item.product_used,
+      notes: item.notes,
+      sync_status: 'synced',
+    } satisfies LocalBiosecurity)
+  }
+}
+
 /** Get everything that changed on the server since the last pull. */
 export async function pull(db: FarmDb): Promise<void> {
   let cursor = await getMeta(db, 'cursor', 0)
   for (;;) {
     const page = await api<PullResponse>(`/sync/pull?since=${cursor}`)
     const tables = [
-      db.records, db.outbox, db.houses, db.conflicts, db.meta, db.observations, db.vaccinations,
+      db.records,
+      db.outbox,
+      db.houses,
+      db.conflicts,
+      db.meta,
+      db.observations,
+      db.vaccinations,
+      db.biosecurity,
     ]
     await db.transaction('rw', tables, async () => {
       await mergeRecords(db, page.records)
       await mergeObservations(db, page.observations ?? [])
       await mergeVaccinations(db, page.vaccinations ?? [])
+      await mergeBiosecurity(db, page.biosecurity ?? [])
       await db.houses.clear()
       await db.houses.bulkPut(page.houses)
       await applyConflicts(db, page.conflicts)
@@ -299,14 +350,18 @@ export async function pull(db: FarmDb): Promise<void> {
   await setMeta(db, 'last_sync_at', new Date().toISOString())
 }
 
-/** Is the record or observation this photo belongs to already on the server? */
+/** Is the record, observation, or biosecurity activity this photo belongs to already on the server? */
 async function parentSynced(db: FarmDb, photo: LocalPhoto): Promise<boolean> {
   if (photo.kind === 'TRAY') {
     const record = await db.records
       .where('[house_id+record_date]')
-      .equals([photo.house_id, photo.record_date!])
+      .equals([photo.house_id!, photo.record_date!])
       .first()
     return record?.sync_status === 'synced'
+  }
+  if (photo.kind === 'BIOSECURITY') {
+    const activity = await db.biosecurity.get(photo.biosecurity_id!)
+    return activity?.sync_status === 'synced'
   }
   const observation = await db.observations.get(photo.observation_id!)
   return observation?.sync_status === 'synced'
@@ -315,12 +370,13 @@ async function parentSynced(db: FarmDb, photo: LocalPhoto): Promise<boolean> {
 function photoForm(photo: LocalPhoto): FormData {
   const form = new FormData()
   form.set('kind', photo.kind)
-  form.set('house_id', photo.house_id)
+  if (photo.house_id) form.set('house_id', photo.house_id)
   form.set('taken_at', photo.taken_at)
   if (photo.record_date) form.set('record_date', photo.record_date)
   if (photo.tray_category) form.set('tray_category', photo.tray_category)
   if (photo.label_count != null) form.set('label_count', String(photo.label_count))
   if (photo.observation_id) form.set('observation_id', photo.observation_id)
+  if (photo.biosecurity_id) form.set('biosecurity_id', photo.biosecurity_id)
   form.set('file', photo.blob!, `${photo.id}.jpg`)
   return form
 }
@@ -357,6 +413,7 @@ export function syncNow(db: FarmDb): Promise<void> {
       await pushOutbox(db)
       await pushObservations(db)
       await pushVaccinations(db)
+      await pushBiosecurity(db)
       await pull(db)
       await uploadPhotos(db) // after pull, so records just accepted count as synced
     })().finally(() => running.delete(db))

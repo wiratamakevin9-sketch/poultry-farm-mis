@@ -5,6 +5,7 @@ import {
   Home,
   LayoutGrid,
   Package,
+  ShieldCheck,
   ShoppingBag,
 } from 'lucide-react'
 import { lazy, Suspense } from 'react'
@@ -18,6 +19,7 @@ import RegisterPage from './pages/RegisterPage'
 import FarmSettingsPage from './pages/owner/FarmSettingsPage'
 import HousesPage from './pages/owner/HousesPage'
 import MorePage from './pages/owner/MorePage'
+import OwnerBiosecurityPage from './pages/owner/OwnerBiosecurityPage'
 import OwnerConflictsPage from './pages/owner/OwnerConflictsPage'
 import OwnerHealthDetail from './pages/owner/OwnerHealthDetail'
 import OwnerHealthPage from './pages/owner/OwnerHealthPage'
@@ -78,6 +80,7 @@ function OwnerApp({ user }: { user: SessionUser }) {
     { to: '/pemilik/stok', label: 'Stok', icon: <Package size={22} aria-hidden /> },
     { to: '/pemilik/penjualan', label: 'Penjualan', icon: <ShoppingBag size={22} aria-hidden /> },
     { to: '/pemilik/jadwal', label: 'Jadwal & Obat', icon: <Calendar size={22} aria-hidden /> },
+    { to: '/pemilik/biosekuriti', label: 'Biosekuriti', icon: <ShieldCheck size={22} aria-hidden /> },
     { to: '/pemilik/lainnya', label: 'Lainnya', icon: <LayoutGrid size={22} aria-hidden /> },
   ]
 
@@ -102,6 +105,7 @@ function OwnerApp({ user }: { user: SessionUser }) {
         <Route path="/pemilik/kesehatan" element={<OwnerHealthPage />} />
         <Route path="/pemilik/kesehatan/:id" element={<OwnerHealthDetail />} />
         <Route path="/pemilik/jadwal" element={<SchedulePage />} />
+        <Route path="/pemilik/biosekuriti" element={<OwnerBiosecurityPage />} />
         <Route path="/pemilik/penjualan" element={<SalesPage />} />
         <Route path="/pemilik/stok" element={<StockPage />} />
         <Route path="/pemilik/lainnya" element={<MorePage />} />

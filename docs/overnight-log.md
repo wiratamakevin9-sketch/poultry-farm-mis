@@ -136,3 +136,13 @@ Verified attached image (`System functionality: 14 use cases`, BIT304 Interim Pr
   - Backend (`uv run pytest`): **167 passed, 0 failed, 0 skipped** (54.66s)
   - Frontend (`npm test`): **83 passed, 0 failed, 0 skipped** (16 test files, 9.99s)
   - E2E (`npm run test:e2e`): **12 passed, 0 failed, 0 skipped** (33.6s)
+
+
+### 2026-12-10 01:28 — Phase 3: Biosecurity activities (UC13) — DONE
+- Added `biosecurity_activities` table (`BiosecurityType`: 9 types) and extended `photos` for `PhotoKind.BIOSECURITY` (nullable `house_id`, `biosecurity_id`) via reversible Alembic migration `20261210_03_add_biosecurity_activities.py` (`c3d4e5f6a703`). Verified full upgrade/downgrade cycle.
+- Backend endpoints (`backend/app/routers/biosecurity.py`): `POST /api/sync/biosecurity` (idempotent offline push), `GET /api/biosecurity` (unified history merging biosecurity activities + confirmed vaccinations + per-house `days_since_disinfection`), `POST /api/biosecurity`, extended `/api/photos/{id}` and `/api/sync/pull`.
+- Frontend offline support: Dexie v5 `biosecurity` store + `saveBiosecurity`, `pushBiosecurity`/`mergeBiosecurity` in sync engine, `BiosecurityPage.tsx` (replaces placeholder; offline form with 9 types, location/whole-farm, product, notes, optional photo, sync status), `OwnerBiosecurityPage.tsx` (per-house disinfection status cards, filters, unified history with vaccinations & photos) linked in `App.tsx` and `MorePage.tsx`.
+- Tests:
+  - Backend (`uv run pytest`): **170 passed, 0 failed, 0 skipped** (57.69s)
+  - Frontend (`npm test`): **84 passed, 0 failed, 0 skipped** (9.61s)
+  - E2E (`npm run test:e2e`): **13 passed, 0 failed, 0 skipped** (38.7s)

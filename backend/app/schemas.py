@@ -6,6 +6,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.models import (
+    BiosecurityType,
     ConflictReason,
     ConflictResolution,
     ConflictStatus,
@@ -275,6 +276,7 @@ class PullResponse(BaseModel):
     treatments_today: list["TreatmentOut"]
     feed_batches: list["FeedBatchOut"] = Field(default_factory=list)
     weather: list["WeatherOut"] = Field(default_factory=list)
+    biosecurity: list["BiosecurityOut"] = Field(default_factory=list)
     server_today: date
     eggs_per_tray: int
 
@@ -306,11 +308,12 @@ class ResolveRequest(BaseModel):
 class PhotoOut(ORMModel):
     id: uuid.UUID
     kind: PhotoKind
-    house_id: uuid.UUID
+    house_id: uuid.UUID | None
     record_date: date | None
     tray_category: TrayCategory | None
     label_count: int | None
     observation_id: uuid.UUID | None
+    biosecurity_id: uuid.UUID | None = None
     size_bytes: int
     width: int
     height: int
@@ -597,6 +600,48 @@ class WeatherOut(ORMModel):
     temp_min_c: float | None
     humidity_pct: float | None
     rain_mm: float | None
+
+
+# ---------- biosecurity (UC13) ----------
+
+
+class BiosecurityIn(BaseModel):
+    id: uuid.UUID
+    house_id: uuid.UUID | None = None
+    activity_type: BiosecurityType
+    performed_at: datetime
+    product_used: str = Field(default="", max_length=150)
+    notes: str = Field(default="", max_length=1000)
+
+
+class BiosecurityPush(BaseModel):
+    activities: list[dict] = Field(max_length=100)
+
+
+class BiosecurityOut(BaseModel):
+    id: uuid.UUID
+    house_id: uuid.UUID | None
+    house_name: str  # "Seluruh peternakan" when house_id is None
+    activity_type: BiosecurityType
+    performed_at: datetime
+    product_used: str
+    notes: str
+    created_by: uuid.UUID | None
+    created_by_name: str
+    photo_ids: list[uuid.UUID] = Field(default_factory=list)
+    source: Literal["ACTIVITY", "VACCINATION_SCHEDULE"] = "ACTIVITY"
+
+
+class DisinfectionStatus(BaseModel):
+    house_id: uuid.UUID
+    house_name: str
+    last_disinfection_at: datetime | None
+    days_since_disinfection: int | None
+
+
+class BiosecurityHistoryOut(BaseModel):
+    activities: list[BiosecurityOut]
+    disinfection_status: list[DisinfectionStatus]
 
 
 # ---------- reports (dashboard) ----------

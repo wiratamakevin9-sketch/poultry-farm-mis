@@ -1,5 +1,6 @@
 import Dexie, { type EntityTable } from 'dexie'
 import type { House } from '../api/types'
+import type { BiosecurityType } from '../lib/labels'
 import type { ObservationStatus } from '../lib/symptoms'
 
 export type SyncStatus = 'pending' | 'synced' | 'conflict' | 'rejected'
@@ -68,7 +69,7 @@ export interface Conflict {
   can_resolve: boolean
 }
 
-export type PhotoKind = 'TRAY' | 'HEALTH'
+export type PhotoKind = 'TRAY' | 'HEALTH' | 'BIOSECURITY'
 export type TrayCategory = 'GOOD_REMAINDER' | 'CRACKED' | 'DIRTY'
 export type PhotoStatus = 'pending' | 'uploaded' | 'failed'
 
@@ -76,11 +77,12 @@ export type PhotoStatus = 'pending' | 'uploaded' | 'failed'
 export interface LocalPhoto {
   id: string // UUID made on the phone
   kind: PhotoKind
-  house_id: string
+  house_id: string | null
   record_date?: string // TRAY: the daily record's day
   tray_category?: TrayCategory
   label_count?: number | null // eggs on the tray as counted by the worker
   observation_id?: string // HEALTH: the observation it belongs to
+  biosecurity_id?: string // BIOSECURITY: the biosecurity activity it belongs to
   blob?: Blob
   thumb: Blob
   width: number
@@ -88,6 +90,18 @@ export interface LocalPhoto {
   taken_at: string
   status: PhotoStatus
   error?: string
+}
+
+/** UC13: a biosecurity activity recorded on this phone (or pulled from the server). */
+export interface LocalBiosecurity {
+  id: string
+  house_id: string | null
+  activity_type: BiosecurityType
+  performed_at: string
+  product_used: string
+  notes: string
+  sync_status: 'pending' | 'synced' | 'rejected'
+  errors?: Record<string, string>
 }
 
 /** UC14: a health observation made on this phone (or pulled back to show its status). */
@@ -138,6 +152,7 @@ export type FarmDb = Dexie & {
   photos: EntityTable<LocalPhoto, 'id'>
   observations: EntityTable<LocalObservation, 'id'>
   vaccinations: EntityTable<LocalVaccination, 'id'>
+  biosecurity: EntityTable<LocalBiosecurity, 'id'>
 }
 
 function createDb(name: string): FarmDb {
@@ -160,6 +175,10 @@ function createDb(name: string): FarmDb {
   // Version 4: vaccinations to confirm (ADR 0003).
   db.version(4).stores({
     vaccinations: 'id, scheduled_date, confirm_status',
+  })
+  // Version 5: biosecurity activities (UC13).
+  db.version(5).stores({
+    biosecurity: 'id, sync_status, performed_at',
   })
   return db
 }

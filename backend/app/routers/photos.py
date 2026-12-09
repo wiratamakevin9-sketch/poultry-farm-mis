@@ -9,6 +9,7 @@ from sqlalchemy import select
 from app.config import settings
 from app.deps import CurrentUser, DbSession, OwnerUser, WorkerUser
 from app.models import (
+    BiosecurityActivity,
     ChickenHouse,
     HealthObservation,
     Photo,
@@ -27,15 +28,23 @@ router = APIRouter(prefix="/api/photos", tags=["photos"])
 def parent_ready(
     db: DbSession,
     kind: PhotoKind,
-    house_id: uuid.UUID,
+    house_id: uuid.UUID | None,
     record_date: date | None,
     observation_id: uuid.UUID | None,
+    biosecurity_id: uuid.UUID | None,
     user: User,
 ) -> bool:
-    """A photo is accepted only after the record or observation it belongs to."""
+    """A photo is accepted only after the record, observation or biosecurity activity it belongs to."""
     if kind == PhotoKind.TRAY:
-        rec = active_record_for(db, house_id, record_date) if record_date is not None else None
+        rec = (
+            active_record_for(db, house_id, record_date)
+            if house_id is not None and record_date is not None
+            else None
+        )
         return rec is not None and rec.farm_id == user.farm_id
+    if kind == PhotoKind.BIOSECURITY:
+        act = db.get(BiosecurityActivity, biosecurity_id) if biosecurity_id else None
+        return act is not None and act.farm_id == user.farm_id and act.created_by == user.id
     observation = db.get(HealthObservation, observation_id) if observation_id else None
     return (
         observation is not None
@@ -48,18 +57,23 @@ def parent_ready(
 async def upload_photo(
     photo_id: uuid.UUID,
     db: DbSession,
-    user: WorkerUser,
+    user: CurrentUser,
     response: Response,
     file: Annotated[UploadFile, File()],
     kind: Annotated[PhotoKind, Form()],
-    house_id: Annotated[uuid.UUID, Form()],
     taken_at: Annotated[datetime, Form()],
+    house_id: Annotated[uuid.UUID | None, Form()] = None,
     record_date: Annotated[date | None, Form()] = None,
     tray_category: Annotated[TrayCategory | None, Form()] = None,
     label_count: Annotated[int | None, Form(ge=0)] = None,
     observation_id: Annotated[uuid.UUID | None, Form()] = None,
+    biosecurity_id: Annotated[uuid.UUID | None, Form()] = None,
 ) -> PhotoOut:
     """Upload a photo by its phone-made id. Sending it again is harmless."""
+    if kind in (PhotoKind.TRAY, PhotoKind.HEALTH) and user.role != Role.WORKER:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN, "Anda tidak memiliki akses ke fitur ini."
+        )
     existing = db.get(Photo, photo_id)
     if existing is not None:
         if existing.uploaded_by != user.id or existing.farm_id != user.farm_id:
@@ -67,16 +81,21 @@ async def upload_photo(
         response.status_code = status.HTTP_200_OK
         return PhotoOut.model_validate(existing)
 
-    if kind == PhotoKind.TRAY and (record_date is None or tray_category is None):
+    if kind == PhotoKind.TRAY and (house_id is None or record_date is None or tray_category is None):
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT, "Foto tray butuh tanggal dan jenis tray."
         )
-    if kind == PhotoKind.HEALTH and observation_id is None:
+    if kind == PhotoKind.HEALTH and (house_id is None or observation_id is None):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Foto kesehatan butuh laporan.")
-    house = db.get(ChickenHouse, house_id)
-    if house is None or house.farm_id != user.farm_id:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Kandang tidak ditemukan.")
-    if not parent_ready(db, kind, house_id, record_date, observation_id, user):
+    if kind == PhotoKind.BIOSECURITY and biosecurity_id is None:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "Foto biosekuriti butuh ID kegiatan."
+        )
+    if house_id is not None:
+        house = db.get(ChickenHouse, house_id)
+        if house is None or house.farm_id != user.farm_id:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Kandang tidak ditemukan.")
+    if not parent_ready(db, kind, house_id, record_date, observation_id, biosecurity_id, user):
         raise HTTPException(status.HTTP_409_CONFLICT, "Catatan untuk foto ini belum ada di server.")
 
     data = await file.read(settings.max_photo_bytes + 1)
@@ -100,6 +119,7 @@ async def upload_photo(
         tray_category=tray_category if kind == PhotoKind.TRAY else None,
         label_count=label_count if kind == PhotoKind.TRAY else None,
         observation_id=observation_id if kind == PhotoKind.HEALTH else None,
+        biosecurity_id=biosecurity_id if kind == PhotoKind.BIOSECURITY else None,
         file_path=relative,
         size_bytes=len(jpeg),
         width=width,

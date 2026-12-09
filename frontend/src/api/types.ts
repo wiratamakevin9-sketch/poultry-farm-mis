@@ -91,13 +91,39 @@ export interface FeedBatch {
 
 export interface ServerPhoto {
   id: string
-  kind: 'TRAY' | 'HEALTH'
-  house_id: string
+  kind: 'TRAY' | 'HEALTH' | 'BIOSECURITY'
+  house_id: string | null
   record_date: string | null
   tray_category: 'GOOD_REMAINDER' | 'CRACKED' | 'DIRTY' | null
   label_count: number | null
   observation_id: string | null
+  biosecurity_id?: string | null
   taken_at: string
+}
+
+export interface BiosecurityActivity {
+  id: string
+  house_id: string | null
+  house_name: string | null
+  activity_type: import('../lib/labels').BiosecurityType
+  performed_at: string
+  product_used: string
+  notes: string
+  created_by_name: string
+  photo_ids: string[]
+  source: 'BIOSECURITY' | 'VACCINATION'
+}
+
+export interface DisinfectionStatus {
+  house_id: string
+  house_name: string
+  last_disinfection_at: string | null
+  days_since_disinfection: number | null
+}
+
+export interface BiosecurityHistory {
+  activities: BiosecurityActivity[]
+  disinfection_status: DisinfectionStatus[]
 }
 
 /** A health observation as the owner sees it (UC14). */

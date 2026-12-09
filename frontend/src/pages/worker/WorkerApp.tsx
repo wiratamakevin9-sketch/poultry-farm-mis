@@ -5,34 +5,16 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import type { SessionUser } from '../../auth/storage'
 import Layout from '../../components/Layout'
 import SyncStatus from '../../components/SyncStatus'
-import { EmptyState, PageHeader, type NavItem } from '../../components/ui'
+import { type NavItem } from '../../components/ui'
 import { getDb } from '../../db/db'
 import { farmDate } from '../../lib/farmDate'
 import { WorkerProvider, useWorker } from '../../sync/WorkerContext'
+import BiosecurityPage from './BiosecurityPage'
 import ConflictsPage from './ConflictsPage'
 import HealthForm from './HealthForm'
 import HealthList from './HealthList'
 import RecordForm from './RecordForm'
-import TodayPanel from './TodayPanel'
 import WorkerHome from './WorkerHome'
-
-function BiosecurityPlaceholder() {
-  return (
-    <>
-      <PageHeader
-        title="Biosekuriti & Tugas"
-        subtitle="Vaksinasi hari ini dan jadwal kebersihan kandang."
-        backTo="/"
-      />
-      <TodayPanel />
-      <EmptyState
-        icon={<ShieldCheck size={28} aria-hidden />}
-        title="Catatan kebersihan & disinfeksi"
-        description="Daftar vaksinasi dan obat hari ini tampil di atas. Fitur pencatatan kegiatan biosekuriti lengkap tersedia pada tahap berikutnya."
-      />
-    </>
-  )
-}
 
 function WorkerShell() {
   const { user, db, sync } = useWorker()
@@ -72,7 +54,7 @@ function WorkerShell() {
         <Route path="/konflik" element={<ConflictsPage />} />
         <Route path="/kesehatan" element={<HealthList />} />
         <Route path="/kesehatan/baru" element={<HealthForm />} />
-        <Route path="/biosekuriti" element={<BiosecurityPlaceholder />} />
+        <Route path="/biosekuriti" element={<BiosecurityPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </Layout>

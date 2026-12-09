@@ -33,3 +33,26 @@ export const STOCK_ITEMS: Record<string, string> = {
   EGG_WITHHELD: 'Telur ditahan',
   FEED: 'Pakan',
 }
+
+export type BiosecurityType =
+  | 'CLEANING'
+  | 'DISINFECTION'
+  | 'FOOTBATH_CHANGE'
+  | 'PEST_CONTROL'
+  | 'VISITOR_ENTRY'
+  | 'VEHICLE_ENTRY'
+  | 'DEAD_BIRD_DISPOSAL'
+  | 'VACCINATION'
+  | 'OTHER'
+
+export const BIOSECURITY_LABELS: Record<BiosecurityType, string> = {
+  CLEANING: 'Bersih-bersih kandang',
+  DISINFECTION: 'Disinfeksi / semprot kandang',
+  FOOTBATH_CHANGE: 'Ganti air celup kaki',
+  PEST_CONTROL: 'Pengendalian hama (tikus/lalat)',
+  VISITOR_ENTRY: 'Tamu masuk peternakan',
+  VEHICLE_ENTRY: 'Kendaraan masuk peternakan',
+  DEAD_BIRD_DISPOSAL: 'Penanganan ayam mati',
+  VACCINATION: 'Vaksinasi',
+  OTHER: 'Kegiatan lain',
+}

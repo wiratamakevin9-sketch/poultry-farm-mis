@@ -4,6 +4,7 @@ import {
   Calendar,
   ChevronRight,
   Settings,
+  ShieldCheck,
   ShoppingBag,
   Users,
 } from 'lucide-react'
@@ -15,6 +16,12 @@ const ITEMS = [
     title: 'Atur peternakan',
     text: 'Profil peternakan, lokasi cuaca, berat telur & batas stok pakan',
     icon: <Settings size={24} aria-hidden />,
+  },
+  {
+    to: '/pemilik/biosekuriti',
+    title: 'Biosekuriti kandang',
+    text: 'Riwayat disinfeksi, kebersihan, tamu & hari sejak disinfeksi terakhir',
+    icon: <ShieldCheck size={24} aria-hidden />,
   },
   {
     to: '/pemilik/jadwal',

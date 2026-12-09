@@ -2,11 +2,12 @@ import type { FarmDb, LocalPhoto, PhotoKind, TrayCategory } from './db'
 
 export interface NewPhoto {
   kind: PhotoKind
-  house_id: string
+  house_id: string | null
   record_date?: string
   tray_category?: TrayCategory
   label_count?: number | null
   observation_id?: string
+  biosecurity_id?: string
   blob: Blob
   thumb: Blob
   width: number

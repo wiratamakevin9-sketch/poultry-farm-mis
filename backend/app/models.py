@@ -46,6 +46,19 @@ class ConflictStatus(enum.StrEnum):
 class PhotoKind(enum.StrEnum):
     TRAY = "TRAY"  # egg tray photo (optional UC4 attachment)
     HEALTH = "HEALTH"  # health observation photo
+    BIOSECURITY = "BIOSECURITY"  # UC13 biosecurity activity photo
+
+
+class BiosecurityType(enum.StrEnum):
+    CLEANING = "CLEANING"
+    DISINFECTION = "DISINFECTION"
+    FOOTBATH_CHANGE = "FOOTBATH_CHANGE"
+    PEST_CONTROL = "PEST_CONTROL"
+    VISITOR_ENTRY = "VISITOR_ENTRY"
+    VEHICLE_ENTRY = "VEHICLE_ENTRY"
+    DEAD_BIRD_DISPOSAL = "DEAD_BIRD_DISPOSAL"
+    VACCINATION = "VACCINATION"
+    OTHER = "OTHER"
 
 
 class TrayCategory(enum.StrEnum):
@@ -268,8 +281,9 @@ class Photo(Base):
     __tablename__ = "photos"
     __table_args__ = (
         CheckConstraint(
-            "(kind = 'TRAY' AND record_date IS NOT NULL AND tray_category IS NOT NULL)"
-            " OR (kind = 'HEALTH' AND observation_id IS NOT NULL)",
+            "(kind = 'TRAY' AND house_id IS NOT NULL AND record_date IS NOT NULL AND tray_category IS NOT NULL)"
+            " OR (kind = 'HEALTH' AND house_id IS NOT NULL AND observation_id IS NOT NULL)"
+            " OR (kind = 'BIOSECURITY' AND biosecurity_id IS NOT NULL)",
             name="photo_parent",
         ),
         Index("ix_photos_house_date", "house_id", "record_date"),
@@ -279,7 +293,7 @@ class Photo(Base):
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
     farm_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("farms.id"), index=True)
     kind: Mapped[PhotoKind] = mapped_column(_enum(PhotoKind, "photo_kind"))
-    house_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("chicken_houses.id"))
+    house_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("chicken_houses.id"), nullable=True)
     # TRAY photos belong to the daily record of this house and day.
     record_date: Mapped[date | None] = mapped_column(Date)
     tray_category: Mapped[TrayCategory | None] = mapped_column(_enum(TrayCategory, "tray_category"))
@@ -287,6 +301,8 @@ class Photo(Base):
     label_count: Mapped[int | None] = mapped_column(Integer)
     # HEALTH photos belong to a health observation.
     observation_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, index=True)
+    # BIOSECURITY photos belong to a biosecurity activity.
+    biosecurity_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, index=True)
     file_path: Mapped[str] = mapped_column(String(255))  # relative to settings.photo_dir
     size_bytes: Mapped[int] = mapped_column(Integer)
     width: Mapped[int] = mapped_column(Integer)
@@ -511,3 +527,23 @@ class DailyWeather(Base):
     humidity_pct: Mapped[float | None] = mapped_column(Float, nullable=True)
     rain_mm: Mapped[float | None] = mapped_column(Float, nullable=True)
     fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class BiosecurityActivity(Base):
+    """UC13: offline-capable flock/farm biosecurity activity log."""
+
+    __tablename__ = "biosecurity_activities"
+    __table_args__ = (Index("ix_biosecurity_farm_time", "farm_id", "performed_at"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
+    farm_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("farms.id"), index=True)
+    # NULL means whole farm (seluruh peternakan).
+    house_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("chicken_houses.id"), nullable=True)
+    activity_type: Mapped[BiosecurityType] = mapped_column(
+        Enum(BiosecurityType, name="biosecurity_type", native_enum=False, length=30)
+    )
+    performed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    product_used: Mapped[str] = mapped_column(String(150), default="", server_default="")
+    notes: Mapped[str] = mapped_column(Text, default="", server_default="")
+    created_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

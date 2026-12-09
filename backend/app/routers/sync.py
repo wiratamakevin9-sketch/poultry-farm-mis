@@ -27,6 +27,7 @@ from app.records import (
     same_values,
     values_of,
 )
+from app.routers.biosecurity import farm_biosecurity_entries
 from app.routers.conflicts import open_conflicts
 from app.routers.health import worker_observations
 from app.routers.houses import active_flock, house_out
@@ -242,6 +243,7 @@ def pull(db: DbSession, user: CurrentUser, since: int = Query(default=0, ge=0)) 
         treatments_today=treatments_today(db, user.farm_id) if user.role == Role.WORKER else [],
         feed_batches=available_batches,
         weather=weather_rows,
+        biosecurity=farm_biosecurity_entries(db, user.farm_id, days=30),
         server_today=today,
         eggs_per_tray=eggs_per_tray,
     )
