@@ -104,6 +104,63 @@ export interface LocalBiosecurity {
   errors?: Record<string, string>
 }
 
+export interface NotebookDraftRecord {
+  date: string | null
+  house_name: string | null
+  house_id: string | null
+  eggs_good: number | null
+  eggs_cracked: number | null
+  eggs_dirty: number | null
+  eggs_rejected: number | null
+  feed_kg: number | null
+  dead: number | null
+  culled: number | null
+  notes: string | null
+  confidence?: Record<string, number | null>
+}
+
+/** UC5: a notebook page photo queued offline and extracted when online. */
+export interface LocalNotebookUpload {
+  id: string
+  taken_at: string
+  blob?: Blob
+  thumb?: Blob
+  status: 'pending' | 'extracted' | 'confirmed' | 'failed'
+  drafts: NotebookDraftRecord[]
+  error?: string
+}
+
+export interface VoiceExtracted {
+  transcript: string
+  house_name: string | null
+  house_id: string | null
+  eggs_good: number | null
+  eggs_cracked: number | null
+  eggs_dirty: number | null
+  eggs_rejected: number | null
+  feed_kg: number | null
+  dead: number | null
+  culled: number | null
+  symptoms: string[]
+  notes: string | null
+  confidence?: Record<string, number>
+}
+
+/** UC6: a voice note recorded offline and transcribed/extracted when online. */
+export interface LocalVoiceNote {
+  id: string
+  house_id: string | null
+  mime_type: string
+  duration_seconds: number
+  recorded_at: string
+  blob?: Blob
+  status: 'pending' | 'extracted' | 'applied' | 'failed'
+  transcript: string
+  extracted?: VoiceExtracted
+  applied_target?: 'DAILY_RECORD' | 'HEALTH_OBSERVATION'
+  error?: string
+}
+
 /** UC14: a health observation made on this phone (or pulled back to show its status). */
 export interface LocalObservation {
   id: string // UUID made on the phone
@@ -153,6 +210,8 @@ export type FarmDb = Dexie & {
   observations: EntityTable<LocalObservation, 'id'>
   vaccinations: EntityTable<LocalVaccination, 'id'>
   biosecurity: EntityTable<LocalBiosecurity, 'id'>
+  notebookUploads: EntityTable<LocalNotebookUpload, 'id'>
+  voiceNotes: EntityTable<LocalVoiceNote, 'id'>
 }
 
 function createDb(name: string): FarmDb {
@@ -179,6 +238,11 @@ function createDb(name: string): FarmDb {
   // Version 5: biosecurity activities (UC13).
   db.version(5).stores({
     biosecurity: 'id, sync_status, performed_at',
+  })
+  // Version 6: notebook photos (UC5) and voice notes (UC6) offline queues.
+  db.version(6).stores({
+    notebookUploads: 'id, status, taken_at',
+    voiceNotes: 'id, status, recorded_at',
   })
   return db
 }

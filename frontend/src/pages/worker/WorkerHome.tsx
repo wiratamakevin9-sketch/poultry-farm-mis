@@ -1,9 +1,11 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import {
   AlertTriangle,
+  BookOpen,
   ChevronRight,
   ClipboardEdit,
   HeartPulse,
+  Mic,
   ShieldCheck,
 } from 'lucide-react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
@@ -93,6 +95,18 @@ export default function WorkerHome() {
               <ShieldCheck size={24} aria-hidden />
             </span>
             <span>Catat kebersihan</span>
+          </Link>
+          <Link className="action-tile" to="/buku">
+            <span className="action-tile__icon">
+              <BookOpen size={24} aria-hidden />
+            </span>
+            <span>Foto buku catatan</span>
+          </Link>
+          <Link className="action-tile" to="/suara">
+            <span className="action-tile__icon">
+              <Mic size={24} aria-hidden />
+            </span>
+            <span>Catatan suara</span>
           </Link>
           {sync.conflicts > 0 && (
             <Link className="action-tile" to="/konflik">

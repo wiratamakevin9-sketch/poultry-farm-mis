@@ -48,6 +48,7 @@ class UserOut(ORMModel):
 
 class AuthConfig(BaseModel):
     registration_enabled: bool
+    gemini_enabled: bool = False
 
 
 class RegisterRequest(BaseModel):
@@ -679,3 +680,33 @@ class DashboardAlerts(BaseModel):
     vaccinations_today: int
     new_health_reports: int
     open_conflicts: int
+
+
+# ---------- notebook photo (UC5) & voice notes (UC6) ----------
+
+
+class NotebookDraftOut(ORMModel):
+    id: uuid.UUID
+    status: str
+    drafts_json: list[dict]
+    error_message: str
+    taken_at: datetime
+    created_at: datetime
+
+
+class VoiceNoteOut(ORMModel):
+    id: uuid.UUID
+    house_id: uuid.UUID | None
+    mime_type: str
+    duration_seconds: int | None
+    status: str
+    transcript: str
+    extracted_json: dict
+    applied_target: str | None
+    error_message: str
+    recorded_at: datetime
+    created_at: datetime
+
+
+class VoiceApplyIn(BaseModel):
+    target: Literal["DAILY_RECORD", "HEALTH_OBSERVATION"]

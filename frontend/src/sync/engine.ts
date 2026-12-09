@@ -10,7 +10,10 @@ import {
   type LocalPhoto,
   type LocalRecord,
   type LocalVaccination,
+  type LocalVoiceNote,
+  type NotebookDraftRecord,
   type ServerRecord,
+  type VoiceExtracted,
 } from '../db/db'
 
 const PUSH_BATCH = 100
@@ -403,6 +406,75 @@ export async function uploadPhotos(db: FarmDb): Promise<void> {
   }
 }
 
+/** UC5: Upload queued notebook photos to Gemini for draft extraction (never auto-saves). */
+export async function uploadNotebookQueue(db: FarmDb): Promise<void> {
+  const waiting = await db.notebookUploads.where('status').equals('pending').sortBy('taken_at')
+  for (const item of waiting) {
+    if (!item.blob) continue
+    const form = new FormData()
+    form.set('taken_at', item.taken_at)
+    form.set('file', item.blob, `${item.id}.jpg`)
+    try {
+      const res = await api<{ id: string; drafts_json: NotebookDraftRecord[] }>(
+        `/notebook/photos/${item.id}`,
+        { method: 'PUT', body: form },
+      )
+      await db.notebookUploads.update(item.id, {
+        status: 'extracted',
+        drafts: res.drafts_json ?? [],
+        blob: undefined,
+        error: undefined,
+      })
+    } catch (err) {
+      if (!(err instanceof ApiError)) throw err
+      // 503 (feature off / timeout / quota) keeps item queued for later retry.
+      if (err.status === 503 || err.status === 401) {
+        await db.notebookUploads.update(item.id, { error: err.message })
+        continue
+      }
+      await db.notebookUploads.update(item.id, { status: 'failed', error: err.message })
+    }
+  }
+}
+
+/** UC6: Upload queued voice notes to Gemini for transcript & extraction (never auto-saves). */
+export async function uploadVoiceNotes(db: FarmDb): Promise<void> {
+  const waiting = await db.voiceNotes.where('status').equals('pending').sortBy('recorded_at')
+  for (const note of waiting) {
+    if (!note.blob) continue
+    const form = new FormData()
+    form.set('recorded_at', note.recorded_at)
+    form.set('duration_seconds', String(note.duration_seconds))
+    if (note.house_id) form.set('house_id', note.house_id)
+    const ext = note.mime_type.includes('mp4') ? 'm4a' : 'webm'
+    form.set('file', note.blob, `${note.id}.${ext}`)
+    try {
+      const res = await api<{
+        id: string
+        house_id: string | null
+        transcript: string
+        extracted_json: VoiceExtracted
+      }>(`/voice-notes/${note.id}`, { method: 'PUT', body: form })
+      await db.voiceNotes.update(note.id, {
+        status: 'extracted',
+        house_id: res.house_id ?? note.house_id,
+        transcript: res.transcript ?? '',
+        extracted: res.extracted_json,
+        blob: undefined,
+        error: undefined,
+      } satisfies Partial<LocalVoiceNote>)
+    } catch (err) {
+      if (!(err instanceof ApiError)) throw err
+      // 503 keeps the voice note queued safely for retry.
+      if (err.status === 503 || err.status === 401) {
+        await db.voiceNotes.update(note.id, { error: err.message })
+        continue
+      }
+      await db.voiceNotes.update(note.id, { status: 'failed', error: err.message })
+    }
+  }
+}
+
 const running = new WeakMap<FarmDb, Promise<void>>()
 
 /** Push then pull. Calls made while a sync is running share it. */
@@ -416,6 +488,8 @@ export function syncNow(db: FarmDb): Promise<void> {
       await pushBiosecurity(db)
       await pull(db)
       await uploadPhotos(db) // after pull, so records just accepted count as synced
+      await uploadNotebookQueue(db)
+      await uploadVoiceNotes(db)
     })().finally(() => running.delete(db))
     running.set(db, task)
   }

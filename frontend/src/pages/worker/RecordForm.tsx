@@ -1,7 +1,8 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ArrowLeft, ArrowRight, CheckCircle2, CloudSun, Save } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { api } from '../../api/client'
 import type { DailyWeather, FeedBatch } from '../../api/types'
 import NumberField from '../../components/NumberField'
 import { Banner, Button, Card, PageHeader, Select, Skeleton, Stepper } from '../../components/ui'
@@ -55,10 +56,25 @@ function trayLabel(category: TrayCategory, values: RecordValues, remainder: numb
   return remainder
 }
 
+interface RecordPrefill {
+  source: 'NOTEBOOK' | 'VOICE'
+  sourceId: string
+  eggs_good?: number | null
+  eggs_cracked?: number | null
+  eggs_dirty?: number | null
+  eggs_rejected?: number | null
+  feed_kg?: number | null
+  dead?: number | null
+  culled?: number | null
+  notes?: string
+}
+
 export default function RecordForm() {
   const { houseId = '', date = '' } = useParams()
   const { db, user, sync } = useWorker()
   const navigate = useNavigate()
+  const location = useLocation()
+  const prefill = (location.state as { prefill?: RecordPrefill } | null)?.prefill ?? null
 
   const house = useLiveQuery(() => db.houses.get(houseId), [db, houseId])
   const existing = useLiveQuery(
@@ -93,8 +109,23 @@ export default function RecordForm() {
     if (existing) {
       setForm(toForm(existing))
       setFeedBatchId(existing.feed_batch_id ?? '')
+    } else if (prefill) {
+      const dec = (n: number | null | undefined) =>
+        n == null ? '' : String(n).replace('.', ',')
+      const intStr = (n: number | null | undefined) => (n == null ? '' : String(n))
+      setForm({
+        ...EMPTY,
+        eggs_good: intStr(prefill.eggs_good),
+        eggs_cracked: intStr(prefill.eggs_cracked),
+        eggs_dirty: intStr(prefill.eggs_dirty),
+        eggs_rejected: intStr(prefill.eggs_rejected),
+        feed_kg: dec(prefill.feed_kg),
+        dead: intStr(prefill.dead),
+        culled: intStr(prefill.culled),
+        notes: prefill.notes ?? '',
+      })
     }
-  }, [existing, loadedId])
+  }, [existing, loadedId, prefill])
 
   // Default to the oldest batch with stock (FIFO) when creating a new record offline.
   useEffect(() => {
@@ -206,6 +237,19 @@ export default function RecordForm() {
           if (label !== null) await db.photos.update(photo.id, { label_count: label })
         }
       })
+      if (prefill?.source === 'NOTEBOOK') {
+        await db.notebookUploads.update(prefill.sourceId, { status: 'confirmed' })
+        api(`/notebook/drafts/${prefill.sourceId}/confirm`, { method: 'POST' }).catch(() => {})
+      } else if (prefill?.source === 'VOICE') {
+        await db.voiceNotes.update(prefill.sourceId, {
+          status: 'applied',
+          applied_target: 'DAILY_RECORD',
+        })
+        api(`/voice-notes/${prefill.sourceId}/apply`, {
+          method: 'POST',
+          body: JSON.stringify({ target: 'DAILY_RECORD' }),
+        }).catch(() => {})
+      }
       sync.sync()
       setDone(true)
     } finally {
@@ -226,6 +270,13 @@ export default function RecordForm() {
         }
       />
 
+      {prefill && (
+        <Banner tone="warning">
+          Isian otomatis dari{' '}
+          {prefill.source === 'NOTEBOOK' ? 'foto buku catatan' : 'catatan suara'}. Periksa setiap
+          angka dengan teliti sebelum menekan Simpan.
+        </Banner>
+      )}
       {errors.record_date && <Banner tone="error">{errors.record_date}</Banner>}
       {inConflict && (
         <Banner tone="warning">

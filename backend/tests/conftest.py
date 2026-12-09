@@ -19,7 +19,7 @@ from app.db import SessionLocal, engine
 from app.main import app
 from app.seed import seed
 
-TABLES = "biosecurity_activities, daily_weather, feed_batches, feed_purchases, egg_sales, buyers, stock_adjustments, egg_disposals, treatments, vaccination_schedules, photos, health_observations, sync_conflicts, daily_records, flocks, chicken_houses, users, farms"
+TABLES = "voice_notes, notebook_drafts, biosecurity_activities, daily_weather, feed_batches, feed_purchases, egg_sales, buyers, stock_adjustments, egg_disposals, treatments, vaccination_schedules, photos, health_observations, sync_conflicts, daily_records, flocks, chicken_houses, users, farms"
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -70,6 +70,17 @@ def mock_weather_no_network(monkeypatch) -> None:
     from app import weather
 
     monkeypatch.setattr(weather, "fetch_open_meteo", lambda *args, **kwargs: None)
+
+
+@pytest.fixture(autouse=True)
+def block_real_gemini_calls(monkeypatch) -> None:
+    """Never make real Gemini API calls in automated tests."""
+    from app import gemini_client
+
+    def _forbidden():
+        raise AssertionError("Real Gemini API calls are forbidden in automated tests")
+
+    monkeypatch.setattr(gemini_client, "_make_client", _forbidden)
 
 
 @pytest.fixture

@@ -48,7 +48,7 @@ def test_registration_disabled_by_default(client: TestClient, monkeypatch) -> No
     monkeypatch.setattr(settings, "registration_enabled", False)
     cfg = client.get("/api/auth/config")
     assert cfg.status_code == 200
-    assert cfg.json() == {"registration_enabled": False}
+    assert cfg.json()["registration_enabled"] is False
 
     res = client.post(
         "/api/auth/register",
@@ -72,7 +72,7 @@ def test_registration_creates_farm_and_owner_and_logs_in(
     assert body["access_token"] and body["refresh_token"]
 
     # Auth config reflects enabled flag
-    assert client.get("/api/auth/config").json() == {"registration_enabled": True}
+    assert client.get("/api/auth/config").json()["registration_enabled"] is True
 
     # Farm profile is populated with defaults
     farm = client.get("/api/farm", headers=headers_b).json()

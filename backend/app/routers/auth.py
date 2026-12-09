@@ -36,7 +36,10 @@ def token_pair(db: Session, user: User) -> TokenPair:
 
 @router.get("/config")
 def auth_config() -> AuthConfig:
-    return AuthConfig(registration_enabled=settings.registration_enabled)
+    return AuthConfig(
+        registration_enabled=settings.registration_enabled,
+        gemini_enabled=bool(settings.gemini_api_key.strip()),
+    )
 
 
 @router.post("/register", status_code=status.HTTP_201_CREATED)

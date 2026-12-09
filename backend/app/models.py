@@ -13,6 +13,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    JSON,
     Numeric,
     Sequence,
     String,
@@ -545,5 +546,41 @@ class BiosecurityActivity(Base):
     performed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     product_used: Mapped[str] = mapped_column(String(150), default="", server_default="")
     notes: Mapped[str] = mapped_column(Text, default="", server_default="")
+    created_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class NotebookDraft(TimestampMixin, Base):
+    """UC5: Gemini-extracted draft daily records from a notebook photo (never auto-saved)."""
+
+    __tablename__ = "notebook_drafts"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
+    farm_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("farms.id"), index=True)
+    file_path: Mapped[str] = mapped_column(String(255))
+    status: Mapped[str] = mapped_column(String(20), default="EXTRACTED", server_default="EXTRACTED")
+    drafts_json: Mapped[list] = mapped_column(JSON, default=list)
+    error_message: Mapped[str] = mapped_column(Text, default="", server_default="")
+    taken_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+
+
+class VoiceNote(Base):
+    """UC6: Worker voice note transcribed & extracted via Gemini (never auto-saved)."""
+
+    __tablename__ = "voice_notes"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
+    farm_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("farms.id"), index=True)
+    house_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("chicken_houses.id"), nullable=True)
+    file_path: Mapped[str] = mapped_column(String(255))
+    mime_type: Mapped[str] = mapped_column(String(80))
+    duration_seconds: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    status: Mapped[str] = mapped_column(String(20), default="EXTRACTED", server_default="EXTRACTED")
+    transcript: Mapped[str] = mapped_column(Text, default="", server_default="")
+    extracted_json: Mapped[dict] = mapped_column(JSON, default=dict)
+    applied_target: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    error_message: Mapped[str] = mapped_column(Text, default="", server_default="")
+    recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     created_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

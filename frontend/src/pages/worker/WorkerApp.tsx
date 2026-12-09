@@ -13,7 +13,9 @@ import BiosecurityPage from './BiosecurityPage'
 import ConflictsPage from './ConflictsPage'
 import HealthForm from './HealthForm'
 import HealthList from './HealthList'
+import NotebookPhotoPage from './NotebookPhotoPage'
 import RecordForm from './RecordForm'
+import VoiceNotePage from './VoiceNotePage'
 import WorkerHome from './WorkerHome'
 
 function WorkerShell() {
@@ -55,6 +57,8 @@ function WorkerShell() {
         <Route path="/kesehatan" element={<HealthList />} />
         <Route path="/kesehatan/baru" element={<HealthForm />} />
         <Route path="/biosekuriti" element={<BiosecurityPage />} />
+        <Route path="/buku" element={<NotebookPhotoPage />} />
+        <Route path="/suara" element={<VoiceNotePage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </Layout>

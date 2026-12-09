@@ -10,6 +10,7 @@ from app.routers import (
     flocks,
     health,
     houses,
+    notebook,
     photos,
     records,
     reports,
@@ -19,6 +20,7 @@ from app.routers import (
     treatments,
     users,
     vaccinations,
+    voice,
 )
 
 app = FastAPI(title="Poultry Farm MIS API")
@@ -47,6 +49,8 @@ app.include_router(treatments.router)
 app.include_router(stock.router)
 app.include_router(sales.router)
 app.include_router(reports.router)
+app.include_router(notebook.router)
+app.include_router(voice.router)
 
 
 @app.get("/api/health")

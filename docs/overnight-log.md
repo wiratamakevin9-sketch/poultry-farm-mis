@@ -146,3 +146,16 @@ Verified attached image (`System functionality: 14 use cases`, BIT304 Interim Pr
   - Backend (`uv run pytest`): **170 passed, 0 failed, 0 skipped** (57.69s)
   - Frontend (`npm test`): **84 passed, 0 failed, 0 skipped** (9.61s)
   - E2E (`npm run test:e2e`): **13 passed, 0 failed, 0 skipped** (38.7s)
+
+
+### 2026-12-10 01:36 — Phase 4: Notebook photo (UC5) & Voice notes (UC6) — DONE
+- Installed official `google-genai==3.8.0` SDK in `backend/` (backend-only; `block_real_gemini_calls` autouse fixture in `tests/conftest.py` guarantees zero real API calls during automated tests).
+- Built `backend/app/gemini_client.py` with structured Pydantic JSON schemas (`NotebookExtractionResult`, `VoiceExtractionResult`), empty-key 503 (`"Fitur belum diaktifkan"`), transient timeout/quota 503 keeping client queues intact, and symptom code whitelisting against `app.symptoms.SYMPTOMS`.
+- Added `notebook_drafts` and `voice_notes` tables via reversible Alembic migration `20261210_04_add_notebook_and_voice_notes.py` (`d4e5f6a7b804`), verified upgrade/downgrade.
+- Added routers `backend/app/routers/notebook.py` (`PUT /api/notebook/photos/{id}`, `GET /api/notebook/drafts`, `POST /api/notebook/drafts/{id}/confirm`) and `backend/app/routers/voice.py` (`PUT /api/voice-notes/{id}`, `GET /api/voice-notes`, `POST /api/voice-notes/{id}/apply`). Neither endpoint ever auto-saves into `daily_records` or `health_observations`.
+- Added offline Dexie v6 stores (`notebookUploads`, `voiceNotes`) + sync queue uploaders (`uploadNotebookQueue`, `uploadVoiceNotes`) + worker screens `NotebookPhotoPage.tsx` (`/buku`) and `VoiceNotePage.tsx` (`/suara`) with prefill confirmation banner in `RecordForm.tsx` and `HealthForm.tsx`, plus quick action tiles on `WorkerHome.tsx`.
+- Added evaluation scripts `backend/ml/eval_notebook.py` and `backend/ml/eval_voice.py` (not run against the live API tonight).
+- Tests:
+  - Backend (`uv run pytest`): **175 passed, 0 failed, 0 skipped** (64.14s)
+  - Frontend (`npm test`): **86 passed, 0 failed, 0 skipped** (10.59s)
+  - E2E (`npm run test:e2e`): **13 passed, 0 failed, 0 skipped** (37.7s)

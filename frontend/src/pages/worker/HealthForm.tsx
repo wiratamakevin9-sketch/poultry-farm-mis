@@ -1,7 +1,8 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Save } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { api } from '../../api/client'
 import NumberField from '../../components/NumberField'
 import PhotoPicker from '../../components/PhotoPicker'
 import PhotoThumb from '../../components/PhotoThumb'
@@ -12,20 +13,30 @@ import { SYMPTOMS } from '../../lib/symptoms'
 import { MAX_HEALTH_PHOTOS, validateObservation } from '../../lib/validation'
 import { useWorker } from '../../sync/WorkerContext'
 
+interface HealthPrefill {
+  source: 'VOICE'
+  sourceId: string
+  house_id?: string
+  symptoms?: string[]
+  notes?: string
+}
+
 /** Symptom report with photos. Works offline. */
 export default function HealthForm() {
   const { db, sync } = useWorker()
   const navigate = useNavigate()
+  const location = useLocation()
+  const prefill = (location.state as { prefill?: HealthPrefill } | null)?.prefill ?? null
   const houses = useLiveQuery(
     async () =>
       (await db.houses.toArray()).sort((a, b) => a.name.localeCompare(b.name, 'id')),
     [db],
   )
-  const [houseId, setHouseId] = useState('')
-  const [symptoms, setSymptoms] = useState<string[]>([])
+  const [houseId, setHouseId] = useState(prefill?.house_id ?? '')
+  const [symptoms, setSymptoms] = useState<string[]>(prefill?.symptoms ?? [])
   const [other, setOther] = useState('')
   const [affected, setAffected] = useState('')
-  const [notes, setNotes] = useState('')
+  const [notes, setNotes] = useState(prefill?.notes ?? '')
   const [photos, setPhotos] = useState<{ key: string; photo: CompressedPhoto }[]>([])
   const [submitted, setSubmitted] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -59,6 +70,16 @@ export default function HealthForm() {
         },
         photos.map((p) => p.photo),
       )
+      if (prefill?.source === 'VOICE') {
+        await db.voiceNotes.update(prefill.sourceId, {
+          status: 'applied',
+          applied_target: 'HEALTH_OBSERVATION',
+        })
+        api(`/voice-notes/${prefill.sourceId}/apply`, {
+          method: 'POST',
+          body: JSON.stringify({ target: 'HEALTH_OBSERVATION' }),
+        }).catch(() => {})
+      }
       sync.sync()
       navigate('/kesehatan', { state: { saved: true } })
     } finally {
@@ -73,6 +94,12 @@ export default function HealthForm() {
         subtitle="Catat apa yang Anda lihat. Pemilik akan meneruskannya ke dokter hewan."
         backTo="/kesehatan"
       />
+
+      {prefill && (
+        <Banner tone="warning">
+          Diisi otomatis dari catatan suara. Periksa gejala dan tambahkan foto sebelum menyimpan.
+        </Banner>
+      )}
 
       <Card stack>
         <Select
@@ -111,6 +138,12 @@ export default function HealthForm() {
           </span>
         )}
       </fieldset>
+
+      {prefill && (
+        <Banner tone="warning">
+          Diisi otomatis dari catatan suara. Periksa gejala dan tambahkan foto sebelum menyimpan.
+        </Banner>
+      )}
 
       <Card stack>
         <NumberField
