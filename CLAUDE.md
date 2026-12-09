@@ -55,8 +55,11 @@ External: Weather API (day's weather, when online).
 
 ## Rules
 - UI text in Bahasa Indonesia. Code, comments, commits and docs in English.
-- Mobile-first: usable on a 360 px wide screen, large touch targets (min 44 px),
+- Mobile-first: usable on a 360 px wide screen, large touch targets (min 48 px),
   numeric keyboard for number fields.
+- UI is modern and very simple for adults with little technical experience and teenagers
+  (docs/prd.md section 7): base text 18 px, words with icons, everyday Indonesian, AA
+  contrast, shared components, fonts and icons bundled (works offline).
 - Every record created on a device has a client-generated UUID, so syncing twice never
   creates duplicates (idempotent sync).
 - Never lose a record: if sync fails, it stays in the queue and retries.

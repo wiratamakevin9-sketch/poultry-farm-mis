@@ -7,7 +7,7 @@ How to use:
    phase prompt. Approve the plan only when it matches the PRD.
 4. After each phase: check the test results yourself, then commit and push.
 
-Phases follow the release plan in `docs/prd.md` section 7. Member A = data & detection,
+Phases follow the release plan in `docs/prd.md` section 12 (Phase U, the UI redesign, goes before Phase 1). Member A = data & detection,
 Member B = health & follow-up; phases of different members can run in parallel only after
 phase 1 (it changes the data model for everyone).
 
@@ -49,6 +49,50 @@ Compare docs/prd.md section 4 (current state and gaps) with the actual code. For
 UC1-UC14 tell me: what exists (files, endpoints, screens, tests), what is missing, and any
 place where the PRD and the code disagree. Then list the risks you see for phases 1-8.
 ```
+
+## Phase U: modern, simple UI redesign (all screens) · Member B
+
+Do this after Phase 0 and before Phase 1, so later phases build on the new components.
+Attach the use case diagram image to the conversation as well.
+
+```text
+Phase U: redesign the whole user interface (docs/prd.md section 7).
+
+Audience: adults (about 30-65) with little technical experience (bapak-bapak, ibu-ibu)
+and teenagers, outdoors on cheap Android phones. The look must be modern but very simple.
+Do NOT change behaviour, data rules, sync or offline logic; only look, wording,
+navigation and layout. Keep every existing test passing (update selectors only where the
+markup changed).
+
+Step 1, before any code changes: save screenshots of the current screens at 360, 768 and
+1280 px in docs/ui/before/ (use the built-in browser; docker compose up --build).
+Step 2: propose the design system and wait for my approval: tokens in one CSS file
+(colours with brand green #15803d, spacing, radius, font sizes: base 18 px), one bundled
+font and one bundled icon set (no CDN, it must work offline), and the component list from
+section 7.5 (Button, Card, Field, NumberInput, Badge/StatusChip, Banner, BottomNav,
+SideNav, TopBar, Stepper, EmptyState, ConfirmSheet, Toast, Skeleton, PageHeader).
+Step 3: build the components, then redesign THREE screens first: worker home, the daily
+record as a 3-step flow with a summary and a big success screen, and the owner dashboard.
+Take screenshots at 360, 768 and 1280 px and WAIT for my approval.
+Step 4: roll out to every other screen in this order: login, worker (health report,
+conflicts, today panel, photos), owner (records, health inbox, schedule, stock, sales,
+farm, users, more menu). Navigation as in section 7.3: bottom tab bar for the worker (4
+tabs) and owner (5 tabs) on phones, side navigation from 768 px.
+Step 5: add the text size setting (Normal, Besar, Sangat besar) in the profile menu.
+Step 6: tests. Keep all existing suites green. Add Playwright checks: touch targets at
+least 48 px on worker screens at 360 px, no horizontal scroll at 360/768/1280 px, axe-core
+shows no serious or critical violation, fonts and icons load offline. Save after
+screenshots in docs/ui/after/.
+Step 7: write docs/ui/usability-script.md with the five tasks from section 7.8 so I can
+try it with three real people.
+
+Rules: Bahasa Indonesia, everyday words, no English jargon in the UI; words and icons
+together; never colour alone; a friendly sentence and one action in empty and error
+states; respect prefers-reduced-motion. No page styles its own buttons or inputs.
+End with a summary I can paste into the report, and list anything you could not verify.
+```
+
+---
 
 ## Phase 1: multi-farm and registration (UC1, UC3) · Member A
 

@@ -21,4 +21,8 @@ Non-negotiable rules (details in CLAUDE.md):
 - Before a large change: show a short plan and wait for approval. After each step: run
   the tests (backend `uv run pytest`, frontend `npm test`, e2e `npm run test:e2e`) and
   report what passed, what failed and what is untested. Do not invent requirements.
+- UI (docs/prd.md section 7): modern and very simple, for adults with little technical
+  experience and teenagers. Base text 18 px, touch targets of at least 48 px, words and
+  icons together, everyday Indonesian, AA contrast, no CDN assets (it must work offline).
+  Use the shared components; no page styles its own buttons or inputs.
 - Do not change the tech stack without asking.
