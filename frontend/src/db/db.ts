@@ -195,6 +195,21 @@ export interface LocalVaccination {
   errors?: Record<string, string>
 }
 
+/** UC8: Production anomaly alert stored offline & merged with server alert (deduped by record_id). */
+export interface LocalAlert {
+  record_id: string
+  id?: string
+  house_id: string
+  record_date: string
+  severity: 'WARNING' | 'CRITICAL'
+  status: string
+  summary: string
+  score: number
+  changes: string[]
+  model_version: string
+  source: 'local' | 'server'
+}
+
 interface Meta {
   key: string
   value: unknown
@@ -212,6 +227,7 @@ export type FarmDb = Dexie & {
   biosecurity: EntityTable<LocalBiosecurity, 'id'>
   notebookUploads: EntityTable<LocalNotebookUpload, 'id'>
   voiceNotes: EntityTable<LocalVoiceNote, 'id'>
+  alerts: EntityTable<LocalAlert, 'record_id'>
 }
 
 function createDb(name: string): FarmDb {
@@ -243,6 +259,10 @@ function createDb(name: string): FarmDb {
   db.version(6).stores({
     notebookUploads: 'id, status, taken_at',
     voiceNotes: 'id, status, recorded_at',
+  })
+  // Version 7: offline + server anomaly alerts deduplicated by record_id (UC8).
+  db.version(7).stores({
+    alerts: 'record_id, house_id, record_date, severity',
   })
   return db
 }

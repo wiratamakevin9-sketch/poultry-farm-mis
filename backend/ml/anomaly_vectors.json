@@ -1,0 +1,111 @@
+{
+  "description": "Shared UC8 anomaly detection test vectors — Python and TypeScript evaluators MUST produce identical outputs.",
+  "model": {
+    "version": "test-model-v1",
+    "trained_at": "2026-12-10T00:00:00Z",
+    "method": "robust_zscore_mad",
+    "thresholds": {
+      "hdp_warn_drop": 4.0,
+      "hdp_crit_drop": 7.0,
+      "feed_warn_drop_pct": 7.0,
+      "feed_crit_drop_pct": 15.0,
+      "dead_min_count": 5,
+      "dead_warn_mult": 2.5,
+      "dead_crit_mult": 4.0,
+      "dead_crit_count": 10,
+      "z_warn": 3.0,
+      "z_crit": 4.5,
+      "heat_temp_c": 33.0,
+      "heat_feed_g_per_c": 1.5
+    },
+    "flocks": {
+      "h1": {
+        "days": 30,
+        "hdp_median": 88.0,
+        "hdp_mad": 0.8,
+        "feed_median": 112.0,
+        "feed_mad": 1.5,
+        "deaths_avg": 1.2
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "normal_day_no_alert",
+      "use_model": true,
+      "record": { "house_id": "h1", "hdp": 87.2, "feed_per_bird_g": 111.0, "dead": 1, "live_birds": 4500, "temp_max_c": 31.0 },
+      "history": [
+        { "hdp": 88.0, "feed_per_bird_g": 112.0, "dead": 1 },
+        { "hdp": 87.5, "feed_per_bird_g": 111.5, "dead": 2 },
+        { "hdp": 88.5, "feed_per_bird_g": 112.5, "dead": 1 }
+      ],
+      "expected": { "triggered": false, "severity": "NONE", "changes": [] }
+    },
+    {
+      "name": "fallback_hdp_warning_without_model",
+      "use_model": false,
+      "record": { "house_id": "h2", "hdp": 83.0, "feed_per_bird_g": 111.0, "dead": 1, "live_birds": 4000, "temp_max_c": 30.0 },
+      "history": [
+        { "hdp": 88.0, "feed_per_bird_g": 112.0, "dead": 1 },
+        { "hdp": 88.0, "feed_per_bird_g": 112.0, "dead": 1 },
+        { "hdp": 88.0, "feed_per_bird_g": 112.0, "dead": 1 }
+      ],
+      "expected": { "triggered": true, "severity": "WARNING", "changes": ["HDP_DROP"] }
+    },
+    {
+      "name": "fallback_hdp_critical_drop",
+      "use_model": false,
+      "record": { "house_id": "h2", "hdp": 78.0, "feed_per_bird_g": 111.0, "dead": 1, "live_birds": 4000 },
+      "history": [
+        { "hdp": 88.0, "feed_per_bird_g": 112.0, "dead": 1 },
+        { "hdp": 88.0, "feed_per_bird_g": 112.0, "dead": 1 },
+        { "hdp": 88.0, "feed_per_bird_g": 112.0, "dead": 1 }
+      ],
+      "expected": { "triggered": true, "severity": "CRITICAL", "changes": ["HDP_DROP"] }
+    },
+    {
+      "name": "feed_drop_warning_normal_weather",
+      "use_model": true,
+      "record": { "house_id": "h1", "hdp": 87.5, "feed_per_bird_g": 102.0, "dead": 1, "live_birds": 4500, "temp_max_c": 30.5 },
+      "history": [
+        { "hdp": 88.0, "feed_per_bird_g": 112.0, "dead": 1 },
+        { "hdp": 88.0, "feed_per_bird_g": 112.0, "dead": 1 },
+        { "hdp": 88.0, "feed_per_bird_g": 112.0, "dead": 1 }
+      ],
+      "expected": { "triggered": true, "severity": "WARNING", "changes": ["FEED_DROP"] }
+    },
+    {
+      "name": "hot_day_mild_feed_drop_suppressed_by_heat_adjustment",
+      "use_model": false,
+      "record": { "house_id": "h2", "hdp": 87.5, "feed_per_bird_g": 103.5, "dead": 1, "live_birds": 4000, "temp_max_c": 36.0 },
+      "history": [
+        { "hdp": 88.0, "feed_per_bird_g": 112.0, "dead": 1 },
+        { "hdp": 88.0, "feed_per_bird_g": 112.0, "dead": 1 },
+        { "hdp": 88.0, "feed_per_bird_g": 112.0, "dead": 1 }
+      ],
+      "expected": { "triggered": false, "severity": "NONE", "changes": [] }
+    },
+    {
+      "name": "mortality_spike_critical",
+      "use_model": true,
+      "record": { "house_id": "h1", "hdp": 87.5, "feed_per_bird_g": 111.0, "dead": 12, "live_birds": 4500, "temp_max_c": 31.0 },
+      "history": [
+        { "hdp": 88.0, "feed_per_bird_g": 112.0, "dead": 1 },
+        { "hdp": 88.0, "feed_per_bird_g": 112.0, "dead": 2 },
+        { "hdp": 88.0, "feed_per_bird_g": 112.0, "dead": 1 }
+      ],
+      "expected": { "triggered": true, "severity": "CRITICAL", "changes": ["MORTALITY_SPIKE"] }
+    },
+    {
+      "name": "combined_outbreak_all_three_flags",
+      "use_model": true,
+      "record": { "house_id": "h1", "hdp": 76.0, "feed_per_bird_g": 90.0, "dead": 15, "live_birds": 4500, "temp_max_c": 31.0 },
+      "history": [
+        { "hdp": 88.0, "feed_per_bird_g": 112.0, "dead": 1 },
+        { "hdp": 88.0, "feed_per_bird_g": 112.0, "dead": 1 },
+        { "hdp": 88.0, "feed_per_bird_g": 112.0, "dead": 1 }
+      ],
+      "expected": { "triggered": true, "severity": "CRITICAL", "changes": ["HDP_DROP", "FEED_DROP", "MORTALITY_SPIKE"] }
+    }
+  ]
+}

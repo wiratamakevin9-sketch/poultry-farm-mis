@@ -584,3 +584,43 @@ class VoiceNote(Base):
     recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     created_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class AnomalyModel(Base):
+    """UC7: Per-farm lightweight JSON anomaly detection model (< 100 KB)."""
+
+    __tablename__ = "anomaly_models"
+    __table_args__ = (Index("ix_anomaly_models_farm_trained", "farm_id", "trained_at"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    farm_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("farms.id"), index=True)
+    version: Mapped[str] = mapped_column(String(80))
+    method: Mapped[str] = mapped_column(String(50), default="robust_zscore_mad")
+    model_json: Mapped[dict] = mapped_column(JSON)
+    metrics_json: Mapped[dict] = mapped_column(JSON, default=dict)
+    trained_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+
+
+class Alert(TimestampMixin, Base):
+    """UC8/UC10: Production anomaly alert deduplicated by daily record_id."""
+
+    __tablename__ = "alerts"
+    __table_args__ = (
+        UniqueConstraint("farm_id", "record_id", name="uq_alerts_farm_record"),
+        Index("ix_alerts_farm_date", "farm_id", "record_date"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    farm_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("farms.id"), index=True)
+    house_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("chicken_houses.id"))
+    flock_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("flocks.id"))
+    record_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("daily_records.id"), index=True)
+    record_date: Mapped[date] = mapped_column(Date)
+    severity: Mapped[str] = mapped_column(String(20))  # WARNING or CRITICAL
+    status: Mapped[str] = mapped_column(String(20), default="NEW", server_default="NEW")
+    summary: Mapped[str] = mapped_column(Text, default="", server_default="")
+    score: Mapped[float] = mapped_column(Float, default=0.0, server_default="0")
+    changes_json: Mapped[list] = mapped_column(JSON, default=list)
+    metrics_json: Mapped[dict] = mapped_column(JSON, default=dict)
+    model_version: Mapped[str] = mapped_column(String(80), default="fallback-rules-v1")

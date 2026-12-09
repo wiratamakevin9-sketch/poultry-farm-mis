@@ -6,10 +6,15 @@ import { api } from '../../api/client'
 import type { DailyWeather, FeedBatch } from '../../api/types'
 import NumberField from '../../components/NumberField'
 import { Banner, Button, Card, PageHeader, Select, Skeleton, Stepper } from '../../components/ui'
-import { getMeta, type LocalRecord, type RecordValues, type TrayCategory } from '../../db/db'
+import { getMeta, type LocalAlert, type LocalRecord, type RecordValues, type TrayCategory } from '../../db/db'
 import { addPhoto, removePhoto, trayPhotos } from '../../db/photos'
 import { findRecord, liveBirdsAtStart, saveRecord } from '../../db/records'
-import { farmDate } from '../../lib/farmDate'
+import {
+  evaluateAnomaly,
+  summarizeChangesId,
+  type AnomalyModel,
+} from '../../lib/anomaly'
+import { addDays, farmDate } from '../../lib/farmDate'
 import { formatDate, formatNumber } from '../../lib/format'
 import { feedPerBirdGrams, hdp } from '../../lib/indicators'
 import { parseDecimal, validateRecord, type RecordForm as Form } from '../../lib/validation'
@@ -94,6 +99,7 @@ export default function RecordForm() {
   const [submitted, setSubmitted] = useState(false)
   const [saving, setSaving] = useState(false)
   const [done, setDone] = useState(false)
+  const [savedAlert, setSavedAlert] = useState<LocalAlert | null>(null)
   const [trays, setTrays] = useState('')
   const [remainder, setRemainder] = useState('')
   const [feedBatchId, setFeedBatchId] = useState<string>('')
@@ -161,6 +167,12 @@ export default function RecordForm() {
         <p style={{ margin: 0 }}>
           Tersimpan di HP. Akan dikirim saat ada sinyal.
         </p>
+        {savedAlert && (
+          <Banner tone={savedAlert.severity === 'CRITICAL' ? 'error' : 'warning'}>
+            <strong>Peringatan produksi ({savedAlert.severity === 'CRITICAL' ? 'Tinggi' : 'Perlu cek'}):</strong>{' '}
+            {savedAlert.summary}
+          </Banner>
+        )}
         <Button size="lg" fullWidth onClick={() => navigate(backUrl, { state: { saved: house.name } })}>
           Kembali ke Beranda
         </Button>
@@ -212,8 +224,9 @@ export default function RecordForm() {
     setSaving(true)
     const remainderLabel = usingTrays ? count(remainder) : null
     try {
+      let savedRec!: LocalRecord
       await db.transaction('rw', db.records, db.outbox, db.photos, async () => {
-        await saveRecord(db, {
+        savedRec = await saveRecord(db, {
           id: existing?.id,
           house_id: house.id,
           flock_id: flock.id,
@@ -237,6 +250,71 @@ export default function RecordForm() {
           if (label !== null) await db.photos.update(photo.id, { label_count: label })
         }
       })
+
+      // UC8: Evaluate anomaly offline immediately using local 7-day history & downloaded JSON model.
+      const sinceDate = addDays(date, -7)
+      const prevRecords = (
+        await db.records
+          .filter(
+            (r) =>
+              r.house_id === house.id &&
+              r.flock_id === flock.id &&
+              r.record_date >= sinceDate &&
+              r.record_date < date,
+          )
+          .toArray()
+      ).sort((a, b) => a.record_date.localeCompare(b.record_date))
+
+      const historyPoints = await Promise.all(
+        prevRecords.map(async (r) => {
+          const birds = await liveBirdsAtStart(db, flock.id, flock.initial_bird_count, r.record_date)
+          const eggs = r.eggs_good + r.eggs_cracked + (r.eggs_dirty ?? 0) + r.eggs_rejected
+          return {
+            hdp: birds > 0 ? (eggs / birds) * 100 : 0,
+            feed_per_bird_g: birds > 0 ? (r.feed_kg * 1000) / birds : 0,
+            dead: r.dead,
+          }
+        }),
+      )
+
+      const curEggs =
+        values.eggs_good + values.eggs_cracked + values.eggs_dirty + values.eggs_rejected
+      const birdsNow = liveBirds ?? 0
+      const dayWeather = weatherList.find((w) => w.weather_date === date)
+      const model = await getMeta<AnomalyModel | null>(db, 'anomaly_model', null)
+      const anomaly = evaluateAnomaly(
+        {
+          house_id: house.id,
+          hdp: birdsNow > 0 ? (curEggs / birdsNow) * 100 : 0,
+          feed_per_bird_g: birdsNow > 0 ? (values.feed_kg * 1000) / birdsNow : 0,
+          dead: values.dead,
+          live_birds: birdsNow,
+          temp_max_c: dayWeather?.temp_max_c ?? null,
+        },
+        historyPoints,
+        model,
+      )
+
+      if (anomaly.triggered && anomaly.severity !== 'NONE') {
+        const localAlert: LocalAlert = {
+          record_id: savedRec.id,
+          house_id: house.id,
+          record_date: date,
+          severity: anomaly.severity,
+          status: 'NEW',
+          summary: summarizeChangesId(anomaly),
+          score: anomaly.score,
+          changes: anomaly.changes,
+          model_version: anomaly.model_version,
+          source: 'local',
+        }
+        await db.alerts.put(localAlert)
+        setSavedAlert(localAlert)
+      } else {
+        await db.alerts.delete(savedRec.id)
+        setSavedAlert(null)
+      }
+
       if (prefill?.source === 'NOTEBOOK') {
         await db.notebookUploads.update(prefill.sourceId, { status: 'confirmed' })
         api(`/notebook/drafts/${prefill.sourceId}/confirm`, { method: 'POST' }).catch(() => {})

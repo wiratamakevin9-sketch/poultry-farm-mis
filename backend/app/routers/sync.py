@@ -3,6 +3,11 @@ from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.anomaly_service import (
+    evaluate_and_upsert_alert,
+    farm_alerts_serialized,
+    latest_model_for_farm,
+)
 from app.config import settings
 from app.deps import CurrentUser, DbSession, WorkerUser
 from app.farm_time import farm_date, farm_today
@@ -134,6 +139,7 @@ def _push_one(db: Session, raw: dict, user: User) -> PushResult:
         if errors:
             return PushResult(id=raw_id, status="rejected", errors=errors)
         apply_values(db, existing, incoming, user.id, incoming.client_updated_at)
+        evaluate_and_upsert_alert(db, existing)
         return PushResult(id=raw_id, status="accepted", version=existing.version)
 
     house = db.get(ChickenHouse, incoming.house_id)
@@ -179,6 +185,7 @@ def _push_one(db: Session, raw: dict, user: User) -> PushResult:
     )
     db.add(record)
     db.flush()
+    evaluate_and_upsert_alert(db, record)
     return PushResult(id=raw_id, status="accepted", version=1)
 
 
@@ -244,6 +251,8 @@ def pull(db: DbSession, user: CurrentUser, since: int = Query(default=0, ge=0)) 
         feed_batches=available_batches,
         weather=weather_rows,
         biosecurity=farm_biosecurity_entries(db, user.farm_id, days=30),
+        anomaly_model=latest_model_for_farm(db, user.farm_id),
+        alerts=farm_alerts_serialized(db, user.farm_id, limit=50),
         server_today=today,
         eggs_per_tray=eggs_per_tray,
     )

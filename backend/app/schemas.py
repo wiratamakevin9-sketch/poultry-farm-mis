@@ -278,6 +278,8 @@ class PullResponse(BaseModel):
     feed_batches: list["FeedBatchOut"] = Field(default_factory=list)
     weather: list["WeatherOut"] = Field(default_factory=list)
     biosecurity: list["BiosecurityOut"] = Field(default_factory=list)
+    anomaly_model: dict | None = None
+    alerts: list[dict] = Field(default_factory=list)
     server_today: date
     eggs_per_tray: int
 

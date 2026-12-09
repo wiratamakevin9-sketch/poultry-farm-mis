@@ -41,7 +41,13 @@ export default function WorkerHome() {
     () => db.records.filter((r) => r.record_date === day).toArray(),
     [db, day],
   )
+  const dayAlerts = useLiveQuery(
+    () => db.alerts.where('record_date').equals(day).toArray(),
+    [db, day],
+    [],
+  )
   const byHouse = new Map((records ?? []).map((r) => [r.house_id, r]))
+  const alertByHouse = new Map(dayAlerts.map((a) => [a.house_id, a]))
   const firstActive = houses?.find((h) => h.active_flock)
 
   return (
@@ -145,6 +151,7 @@ export default function WorkerHome() {
 
         {houses?.map((house) => {
           const record = byHouse.get(house.id)
+          const alert = alertByHouse.get(house.id)
           const status = record ? STATUS[record.sync_status] : null
           const flock = house.active_flock
           return (
@@ -165,6 +172,11 @@ export default function WorkerHome() {
                 {house.withdrawal_until && (
                   <Badge tone="bad">
                     Masa henti obat s/d {formatDate(house.withdrawal_until)}
+                  </Badge>
+                )}
+                {alert && (
+                  <Badge tone={alert.severity === 'CRITICAL' ? 'bad' : 'warn'}>
+                    Peringatan: {alert.summary}
                   </Badge>
                 )}
               </span>

@@ -159,3 +159,16 @@ Verified attached image (`System functionality: 14 use cases`, BIT304 Interim Pr
   - Backend (`uv run pytest`): **175 passed, 0 failed, 0 skipped** (64.14s)
   - Frontend (`npm test`): **86 passed, 0 failed, 0 skipped** (10.59s)
   - E2E (`npm run test:e2e`): **13 passed, 0 failed, 0 skipped** (37.7s)
+
+
+### 2026-12-10 01:47 — Phase 5: Detection model (UC7) & Offline anomaly detection (UC8) — DONE
+- Installed `pandas==3.1.2` and `scikit-learn==1.9.1` in `backend/`. No Gemini used in this phase.
+- Created `backend/ml/synthetic.py` generating clearly labelled SYNTHETIC multi-house layer farm data with injected HDP drops, feed drops, mortality spikes, combined outbreaks, and Bali heat-wave effects.
+- Created `backend/ml/train_anomaly.py` comparing **Robust Z-Score (MAD + rolling baseline + weather heat adj.)** vs **Isolation Forest** and wrote `docs/model-evaluation.md` (with every synthetic metric explicitly labelled `"synthetic, not evidence for the PRD targets"` and real CSV schema + CLI command documented). Exported JSON model size: **849 bytes** (< 100 KB limit).
+- Implemented identical deterministic evaluators in Python (`backend/app/anomaly.py`) and TypeScript (`frontend/src/lib/anomaly.ts`) verified by both test suites against shared vectors (`backend/ml/anomaly_vectors.json`), including PRD fallback rules when `< 7` days of history exist.
+- Added `anomaly_models` and `alerts` tables (unique `farm_id + record_id` deduplication) via reversible Alembic migration `20261210_05_add_anomaly_models_and_alerts.py` (`e5f6a7b8c905`), endpoints `GET /api/models/anomaly/latest`, `POST /api/models/anomaly/retrain` (owner-only), `GET /api/alerts`, and automatic server evaluation on `POST /api/sync/push` + model/alerts delivery in `GET /api/sync/pull`.
+- Added Dexie v7 `alerts` store, immediate offline evaluation in `RecordForm.tsx` after saving a daily record, offline alert display on the confirmation screen and `WorkerHome.tsx` house cards, and Playwright E2E `frontend/e2e/anomaly.spec.ts`.
+- Tests:
+  - Backend (`uv run pytest`): **179 passed, 0 failed, 0 skipped** (82.24s)
+  - Frontend (`npm test`): **93 passed, 0 failed, 0 skipped** (11.22s)
+  - E2E (`npm run test:e2e`): **14 passed, 0 failed, 0 skipped** (42.2s)

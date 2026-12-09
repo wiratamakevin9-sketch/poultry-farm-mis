@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
 from app.routers import (
+    anomaly,
     auth,
     biosecurity,
     conflicts,
@@ -51,6 +52,7 @@ app.include_router(sales.router)
 app.include_router(reports.router)
 app.include_router(notebook.router)
 app.include_router(voice.router)
+app.include_router(anomaly.router)
 
 
 @app.get("/api/health")

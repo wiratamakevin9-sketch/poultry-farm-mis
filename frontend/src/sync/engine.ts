@@ -5,6 +5,7 @@ import {
   setMeta,
   type Conflict,
   type FarmDb,
+  type LocalAlert,
   type LocalBiosecurity,
   type LocalObservation,
   type LocalPhoto,
@@ -15,6 +16,7 @@ import {
   type ServerRecord,
   type VoiceExtracted,
 } from '../db/db'
+import type { AnomalyModel } from '../lib/anomaly'
 
 const PUSH_BATCH = 100
 
@@ -40,6 +42,19 @@ interface PullResponse {
   feed_batches?: FeedBatch[]
   weather?: DailyWeather[]
   biosecurity?: BiosecurityActivity[]
+  anomaly_model?: AnomalyModel | null
+  alerts?: Array<{
+    id: string
+    house_id: string
+    record_id: string
+    record_date: string
+    severity: 'WARNING' | 'CRITICAL'
+    status: string
+    summary: string
+    score: number
+    changes: string[]
+    model_version: string
+  }>
 }
 
 /** Medicine being given today; shown in the worker's "Hari ini" panel. */
@@ -331,6 +346,7 @@ export async function pull(db: FarmDb): Promise<void> {
       db.observations,
       db.vaccinations,
       db.biosecurity,
+      db.alerts,
     ]
     await db.transaction('rw', tables, async () => {
       await mergeRecords(db, page.records)
@@ -340,12 +356,32 @@ export async function pull(db: FarmDb): Promise<void> {
       await db.houses.clear()
       await db.houses.bulkPut(page.houses)
       await applyConflicts(db, page.conflicts)
+      if (page.alerts) {
+        for (const a of page.alerts) {
+          await db.alerts.put({
+            record_id: a.record_id,
+            id: a.id,
+            house_id: a.house_id,
+            record_date: a.record_date,
+            severity: a.severity,
+            status: a.status,
+            summary: a.summary,
+            score: a.score,
+            changes: a.changes,
+            model_version: a.model_version,
+            source: 'server',
+          } satisfies LocalAlert)
+        }
+      }
       await setMeta(db, 'cursor', page.cursor)
       await setMeta(db, 'server_today', page.server_today)
       await setMeta(db, 'eggs_per_tray', page.eggs_per_tray)
       await setMeta(db, 'treatments_today', page.treatments_today ?? [])
       await setMeta(db, 'feed_batches', page.feed_batches ?? [])
       await setMeta(db, 'weather', page.weather ?? [])
+      if (page.anomaly_model !== undefined) {
+        await setMeta(db, 'anomaly_model', page.anomaly_model)
+      }
     })
     cursor = page.cursor
     if (!page.has_more) break
