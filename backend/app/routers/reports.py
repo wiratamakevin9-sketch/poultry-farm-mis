@@ -1,4 +1,4 @@
-"""Owner dashboard: weekly HDP, FCR and mortality, alerts, and CSV/PDF exports."""
+"""Owner dashboard: weekly HDP, FCR and mortality, alerts, and CSV/PDF exports (per farm)."""
 
 import csv
 import io
@@ -15,6 +15,7 @@ from app.health_pdf import FARM_NAME, latin, wita
 from app.models import (
     ConflictStatus,
     EggGrade,
+    Farm,
     HealthObservation,
     ObservationStatus,
     SyncConflict,
@@ -47,21 +48,25 @@ COLUMNS = [
 
 @router.get("/weekly")
 def weekly(
-    db: DbSession, _: OwnerUser, weeks: int = Weeks, house_id: uuid.UUID | None = None
+    db: DbSession, owner: OwnerUser, weeks: int = Weeks, house_id: uuid.UUID | None = None
 ) -> WeeklyReport:
-    return WeeklyReport(**weekly_report(db, farm_today(), weeks, house_id))
+    return WeeklyReport(**weekly_report(db, owner.farm_id, farm_today(), weeks, house_id))
 
 
 @router.get("/alerts")
 def alerts(db: DbSession, owner: OwnerUser) -> DashboardAlerts:
     today = farm_today()
     feed = get_feed_stock(db, owner)
-    vaccinations = select(func.count()).select_from(VaccinationSchedule)
+    vaccinations = (
+        select(func.count())
+        .select_from(VaccinationSchedule)
+        .where(VaccinationSchedule.farm_id == owner.farm_id)
+    )
     not_done = VaccinationSchedule.done_at.is_(None)
     return DashboardAlerts(
         feed_low=feed.low,
         feed_days_left=feed.days_left,
-        withheld_eggs=egg_stock(db)[EggGrade.WITHHELD],
+        withheld_eggs=egg_stock(db, owner.farm_id)[EggGrade.WITHHELD],
         overdue_vaccinations=db.scalar(
             vaccinations.where(not_done, VaccinationSchedule.scheduled_date < today)
         ),
@@ -71,12 +76,18 @@ def alerts(db: DbSession, owner: OwnerUser) -> DashboardAlerts:
         new_health_reports=db.scalar(
             select(func.count())
             .select_from(HealthObservation)
-            .where(HealthObservation.status == ObservationStatus.NEW)
+            .where(
+                HealthObservation.farm_id == owner.farm_id,
+                HealthObservation.status == ObservationStatus.NEW,
+            )
         ),
         open_conflicts=db.scalar(
             select(func.count())
             .select_from(SyncConflict)
-            .where(SyncConflict.status == ConflictStatus.OPEN)
+            .where(
+                SyncConflict.farm_id == owner.farm_id,
+                SyncConflict.status == ConflictStatus.OPEN,
+            )
         ),
     )
 
@@ -90,14 +101,13 @@ def _cell(value) -> str:
 
 
 @router.get("/weekly.csv")
-def weekly_csv(db: DbSession, _: OwnerUser, weeks: int = Weeks) -> Response:
-    report = weekly_report(db, farm_today(), weeks)
+def weekly_csv(db: DbSession, owner: OwnerUser, weeks: int = Weeks) -> Response:
+    report = weekly_report(db, owner.farm_id, farm_today(), weeks)
     out = io.StringIO()
     writer = csv.writer(out)
     writer.writerow([title for _, title in COLUMNS])
     for row in _all_rows(report):
         writer.writerow([_cell(row[key]) for key, _ in COLUMNS])
-    # The BOM lets Excel open the file as UTF-8.
     return Response(
         "﻿" + out.getvalue(),
         media_type="text/csv; charset=utf-8",
@@ -108,13 +118,15 @@ def weekly_csv(db: DbSession, _: OwnerUser, weeks: int = Weeks) -> Response:
 
 
 @router.get("/weekly.pdf")
-def weekly_pdf(db: DbSession, _: OwnerUser, weeks: int = Weeks) -> Response:
-    report = weekly_report(db, farm_today(), weeks)
+def weekly_pdf(db: DbSession, owner: OwnerUser, weeks: int = Weeks) -> Response:
+    farm = db.get(Farm, owner.farm_id)
+    farm_name = farm.name if farm else FARM_NAME
+    report = weekly_report(db, owner.farm_id, farm_today(), weeks)
     pdf = FPDF(orientation="landscape", format="A4")
     pdf.set_auto_page_break(auto=True, margin=15)
     pdf.add_page()
     pdf.set_font("Helvetica", "B", 15)
-    pdf.cell(0, 8, f"Laporan Produksi Mingguan - {FARM_NAME}", new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(0, 8, latin(f"Laporan Produksi Mingguan - {farm_name}"), new_x="LMARGIN", new_y="NEXT")
     pdf.set_font("Helvetica", "", 9)
     pdf.cell(
         0,

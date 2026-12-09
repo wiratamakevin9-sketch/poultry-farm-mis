@@ -11,6 +11,7 @@ from app.models import (
     ConflictReason,
     ConflictStatus,
     DailyRecord,
+    Farm,
     Role,
     SyncConflict,
     User,
@@ -47,9 +48,9 @@ def _record_conflict(
 ) -> PushResult:
     """Keep the server copy and store the device copy for the worker to resolve."""
     payload = incoming.model_dump(mode="json")
-    # Sending the same batch twice must not create a second conflict.
     conflict = db.scalar(
         select(SyncConflict).where(
+            SyncConflict.farm_id == user.farm_id,
             SyncConflict.device_record_id == incoming.id,
             SyncConflict.submitted_by == user.id,
             SyncConflict.status == ConflictStatus.OPEN,
@@ -57,6 +58,7 @@ def _record_conflict(
     )
     if conflict is None:
         conflict = SyncConflict(
+            farm_id=user.farm_id,
             record_id=server_record.id,
             device_record_id=incoming.id,
             house_id=server_record.house_id,
@@ -87,6 +89,12 @@ def _push_one(db: Session, raw: dict, user: User) -> PushResult:
     edited_on = farm_date(incoming.client_updated_at)
 
     if existing is not None:
+        if existing.farm_id != user.farm_id:
+            return PushResult(
+                id=raw_id,
+                status="rejected",
+                errors={"_": "Catatan tidak ditemukan."},
+            )
         if existing.deleted_at is not None:
             return PushResult(
                 id=raw_id,
@@ -94,7 +102,6 @@ def _push_one(db: Session, raw: dict, user: User) -> PushResult:
                 errors={"_": "Catatan ini sudah dihapus oleh pemilik."},
             )
         if same_values(existing, incoming):
-            # Already applied (e.g. the response was lost and the phone sent it again).
             return PushResult(id=raw_id, status="accepted", version=existing.version)
         if incoming.base_version < existing.version:
             return _record_conflict(db, incoming, existing, ConflictReason.VERSION, user)
@@ -115,12 +122,19 @@ def _push_one(db: Session, raw: dict, user: User) -> PushResult:
         apply_values(db, existing, incoming, user.id, incoming.client_updated_at)
         return PushResult(id=raw_id, status="accepted", version=existing.version)
 
+    house = db.get(ChickenHouse, incoming.house_id)
+    if house is None or house.farm_id != user.farm_id or not house.is_active:
+        return PushResult(
+            id=raw_id,
+            status="rejected",
+            errors={"house_id": "Kandang ini tidak aktif atau belum punya flock aktif."},
+        )
+
     other = active_record_for(db, incoming.house_id, incoming.record_date)
     if other is not None:
         return _record_conflict(db, incoming, other, ConflictReason.DUPLICATE_DAY, user)
 
-    house = db.get(ChickenHouse, incoming.house_id)
-    flock = active_flock(db, incoming.house_id) if house and house.is_active else None
+    flock = active_flock(db, incoming.house_id)
     if flock is None:
         return PushResult(
             id=raw_id,
@@ -138,6 +152,7 @@ def _push_one(db: Session, raw: dict, user: User) -> PushResult:
 
     record = DailyRecord(
         id=incoming.id,
+        farm_id=user.farm_id,
         house_id=incoming.house_id,
         flock_id=flock.id,
         record_date=incoming.record_date,
@@ -158,7 +173,6 @@ def push(body: PushRequest, db: DbSession, user: WorkerUser) -> PushResponse:
     lock_record_writes(db)
     results = []
     for raw in body.records:
-        # A savepoint per record: one failure never undoes the others.
         with db.begin_nested() as savepoint:
             result = _push_one(db, raw, user)
             if result.status == "rejected":
@@ -173,7 +187,7 @@ def pull(db: DbSession, user: CurrentUser, since: int = Query(default=0, ge=0)) 
     records = list(
         db.scalars(
             select(DailyRecord)
-            .where(DailyRecord.change_seq > since)
+            .where(DailyRecord.farm_id == user.farm_id, DailyRecord.change_seq > since)
             .order_by(DailyRecord.change_seq)
             .limit(PULL_PAGE_SIZE + 1)
         )
@@ -181,8 +195,12 @@ def pull(db: DbSession, user: CurrentUser, since: int = Query(default=0, ge=0)) 
     has_more = len(records) > PULL_PAGE_SIZE
     records = records[:PULL_PAGE_SIZE]
     houses = db.scalars(
-        select(ChickenHouse).where(ChickenHouse.is_active).order_by(ChickenHouse.name)
+        select(ChickenHouse)
+        .where(ChickenHouse.farm_id == user.farm_id, ChickenHouse.is_active)
+        .order_by(ChickenHouse.name)
     )
+    farm = db.get(Farm, user.farm_id)
+    eggs_per_tray = farm.eggs_per_tray if farm else settings.eggs_per_tray
     return PullResponse(
         records=[record_out(r) for r in records],
         cursor=records[-1].change_seq if records else since,
@@ -190,8 +208,8 @@ def pull(db: DbSession, user: CurrentUser, since: int = Query(default=0, ge=0)) 
         houses=[house_out(db, h) for h in houses],
         conflicts=open_conflicts(db, user),
         observations=worker_observations(db, user) if user.role == Role.WORKER else [],
-        vaccinations=worker_vaccinations(db) if user.role == Role.WORKER else [],
-        treatments_today=treatments_today(db) if user.role == Role.WORKER else [],
+        vaccinations=worker_vaccinations(db, user.farm_id) if user.role == Role.WORKER else [],
+        treatments_today=treatments_today(db, user.farm_id) if user.role == Role.WORKER else [],
         server_today=farm_today(),
-        eggs_per_tray=settings.eggs_per_tray,
+        eggs_per_tray=eggs_per_tray,
     )

@@ -31,7 +31,7 @@ router = APIRouter(prefix="/api/conflicts", tags=["conflicts"])
 
 def can_resolve(conflict: SyncConflict, user: User) -> bool:
     """Workers resolve their own conflicts inside the edit window; the owner after it."""
-    if conflict.status != ConflictStatus.OPEN:
+    if conflict.status != ConflictStatus.OPEN or conflict.farm_id != user.farm_id:
         return False
     window_open = conflict.record_date >= farm_today() - timedelta(days=1)
     if user.role == Role.OWNER:
@@ -61,7 +61,9 @@ def conflict_out(db: Session, conflict: SyncConflict, viewer: User) -> ConflictO
 
 
 def open_conflicts(db: Session, user: User) -> list[ConflictOut]:
-    query = select(SyncConflict).where(SyncConflict.status == ConflictStatus.OPEN)
+    query = select(SyncConflict).where(
+        SyncConflict.farm_id == user.farm_id, SyncConflict.status == ConflictStatus.OPEN
+    )
     if user.role == Role.WORKER:
         query = query.where(SyncConflict.submitted_by == user.id)
     conflicts = db.scalars(query.order_by(SyncConflict.record_date, SyncConflict.created_at))
@@ -79,7 +81,7 @@ def resolve_conflict(
 ) -> ConflictOut:
     lock_record_writes(db)
     conflict = db.get(SyncConflict, conflict_id)
-    if conflict is None:
+    if conflict is None or conflict.farm_id != user.farm_id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Konflik tidak ditemukan.")
     if not can_resolve(conflict, user):
         raise HTTPException(
@@ -93,7 +95,7 @@ def resolve_conflict(
         )
 
     if body.resolution == ConflictResolution.KEEP_SERVER:
-        touch(db, record)  # devices pull the server copy again
+        touch(db, record)
     else:
         if body.resolution == ConflictResolution.TAKE_DEVICE:
             values = RecordValues.model_validate(conflict.device_payload)
@@ -113,7 +115,7 @@ def resolve_conflict(
             live_birds_on(db, record.flock_id, record.record_date),
             today=farm_today(),
             edited_on=farm_today(),
-            check_window=False,  # who may resolve, and when, is checked by can_resolve
+            check_window=False,
         )
         if errors:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, " ".join(errors.values()))

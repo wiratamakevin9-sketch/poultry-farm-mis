@@ -1,4 +1,4 @@
-"""UC14: health observations with photos. Workers report; the owner forwards to the vet."""
+"""Health observations with photos (UC4 symptoms + UC10). Workers report; owner forwards to vet."""
 
 import uuid
 from datetime import UTC, datetime, timedelta
@@ -35,7 +35,6 @@ from app.validation import validate_observation
 
 router = APIRouter(tags=["health"])
 
-# How far back a phone keeps the worker's own observations (to show their status).
 WORKER_HISTORY_DAYS = 60
 
 
@@ -43,7 +42,11 @@ def worker_observations(db: Session, user: User) -> list[ObservationOut]:
     since = datetime.now(UTC) - timedelta(days=WORKER_HISTORY_DAYS)
     rows = db.scalars(
         select(HealthObservation)
-        .where(HealthObservation.created_by == user.id, HealthObservation.observed_at >= since)
+        .where(
+            HealthObservation.farm_id == user.farm_id,
+            HealthObservation.created_by == user.id,
+            HealthObservation.observed_at >= since,
+        )
         .order_by(HealthObservation.observed_at.desc())
     )
     return [ObservationOut.model_validate(o) for o in rows]
@@ -63,15 +66,14 @@ def _push_one(db: Session, raw: dict, user: User) -> PushResult:
 
     existing = db.get(HealthObservation, incoming.id)
     if existing is not None:
-        # Observations cannot be edited, so the same id means the phone sent it again.
-        if existing.created_by != user.id:
+        if existing.created_by != user.id or existing.farm_id != user.farm_id:
             return PushResult(
                 id=raw_id, status="rejected", errors={"_": "ID laporan sudah dipakai."}
             )
         return PushResult(id=raw_id, status="accepted")
 
     house = db.get(ChickenHouse, incoming.house_id)
-    if house is None:
+    if house is None or house.farm_id != user.farm_id:
         return PushResult(
             id=raw_id, status="rejected", errors={"house_id": "Kandang tidak ditemukan."}
         )
@@ -85,6 +87,7 @@ def _push_one(db: Session, raw: dict, user: User) -> PushResult:
     db.add(
         HealthObservation(
             id=incoming.id,
+            farm_id=user.farm_id,
             house_id=incoming.house_id,
             observed_at=incoming.observed_at,
             symptoms=incoming.symptoms,
@@ -126,9 +129,9 @@ def owner_out(db: Session, observation: HealthObservation) -> OwnerObservationOu
     )
 
 
-def _get(db: Session, observation_id: uuid.UUID) -> HealthObservation:
+def _get(db: Session, observation_id: uuid.UUID, farm_id: uuid.UUID) -> HealthObservation:
     observation = db.get(HealthObservation, observation_id)
-    if observation is None:
+    if observation is None or observation.farm_id != farm_id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Laporan tidak ditemukan.")
     return observation
 
@@ -136,30 +139,38 @@ def _get(db: Session, observation_id: uuid.UUID) -> HealthObservation:
 @router.get("/api/health-observations")
 def list_observations(
     db: DbSession,
-    _: OwnerUser,
+    owner: OwnerUser,
     status_filter: Annotated[ObservationStatus | None, Query(alias="status")] = None,
 ) -> list[OwnerObservationOut]:
-    query = select(HealthObservation).order_by(HealthObservation.observed_at.desc())
+    query = (
+        select(HealthObservation)
+        .where(HealthObservation.farm_id == owner.farm_id)
+        .order_by(HealthObservation.observed_at.desc())
+    )
     if status_filter is not None:
         query = query.where(HealthObservation.status == status_filter)
     return [owner_out(db, o) for o in db.scalars(query)]
 
 
 @router.get("/api/health-observations/summary")
-def summary(db: DbSession, _: OwnerUser) -> ObservationSummary:
+def summary(db: DbSession, owner: OwnerUser) -> ObservationSummary:
     new_count = db.scalar(
         select(func.count())
         .select_from(HealthObservation)
-        .where(HealthObservation.status == ObservationStatus.NEW)
+        .where(
+            HealthObservation.farm_id == owner.farm_id,
+            HealthObservation.status == ObservationStatus.NEW,
+        )
     )
     return ObservationSummary(new_count=new_count)
 
 
 @router.get("/api/health-observations/{observation_id}")
-def get_observation(observation_id: uuid.UUID, db: DbSession, _: OwnerUser) -> OwnerObservationOut:
-    observation = _get(db, observation_id)
+def get_observation(
+    observation_id: uuid.UUID, db: DbSession, owner: OwnerUser
+) -> OwnerObservationOut:
+    observation = _get(db, observation_id, owner.farm_id)
     if observation.status == ObservationStatus.NEW:
-        # Opening it is what "seen" means; the worker's phone shows this.
         observation.status = ObservationStatus.SEEN
         observation.seen_at = datetime.now(UTC)
         db.commit()
@@ -168,15 +179,15 @@ def get_observation(observation_id: uuid.UUID, db: DbSession, _: OwnerUser) -> O
 
 @router.patch("/api/health-observations/{observation_id}")
 def update_observation(
-    observation_id: uuid.UUID, body: ObservationUpdate, db: DbSession, _: OwnerUser
+    observation_id: uuid.UUID, body: ObservationUpdate, db: DbSession, owner: OwnerUser
 ) -> OwnerObservationOut:
-    observation = _get(db, observation_id)
+    observation = _get(db, observation_id, owner.farm_id)
     if body.vet_advice is not None:
         observation.vet_advice = body.vet_advice.strip()
     if body.status == ObservationStatus.CLOSED:
         observation.status = ObservationStatus.CLOSED
         observation.closed_at = datetime.now(UTC)
-    elif body.status == ObservationStatus.SEEN:  # reopen
+    elif body.status == ObservationStatus.SEEN:
         observation.status = (
             ObservationStatus.FORWARDED if observation.forwarded_at else ObservationStatus.SEEN
         )
@@ -187,10 +198,10 @@ def update_observation(
 
 @router.post("/api/health-observations/{observation_id}/forward")
 def mark_forwarded(
-    observation_id: uuid.UUID, body: ForwardRequest, db: DbSession, _: OwnerUser
+    observation_id: uuid.UUID, body: ForwardRequest, db: DbSession, owner: OwnerUser
 ) -> OwnerObservationOut:
     """Record that the owner sent the PDF to the veterinarian."""
-    observation = _get(db, observation_id)
+    observation = _get(db, observation_id, owner.farm_id)
     observation.forwarded_via = body.via
     observation.forwarded_at = datetime.now(UTC)
     observation.seen_at = observation.seen_at or observation.forwarded_at
@@ -201,9 +212,9 @@ def mark_forwarded(
 
 
 @router.get("/api/health-observations/{observation_id}/pdf")
-def observation_pdf(observation_id: uuid.UUID, db: DbSession, _: OwnerUser) -> Response:
+def observation_pdf(observation_id: uuid.UUID, db: DbSession, owner: OwnerUser) -> Response:
     """The report the owner sends to the veterinarian (WhatsApp or email)."""
-    observation = _get(db, observation_id)
+    observation = _get(db, observation_id, owner.farm_id)
     return Response(
         build_pdf(db, observation),
         media_type="application/pdf",

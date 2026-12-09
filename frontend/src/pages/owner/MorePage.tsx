@@ -3,12 +3,19 @@ import {
   Building2,
   Calendar,
   ChevronRight,
+  Settings,
   ShoppingBag,
   Users,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
 const ITEMS = [
+  {
+    to: '/pemilik/peternakan',
+    title: 'Atur peternakan',
+    text: 'Profil peternakan, lokasi cuaca, berat telur & batas stok pakan',
+    icon: <Settings size={24} aria-hidden />,
+  },
   {
     to: '/pemilik/jadwal',
     title: 'Jadwal vaksinasi & pengobatan',

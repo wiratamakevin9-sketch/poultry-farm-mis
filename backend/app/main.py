@@ -5,6 +5,7 @@ from app.config import settings
 from app.routers import (
     auth,
     conflicts,
+    farm,
     flocks,
     health,
     houses,
@@ -30,6 +31,7 @@ app.add_middleware(
 )
 
 app.include_router(auth.router)
+app.include_router(farm.router)
 app.include_router(users.router)
 app.include_router(houses.router)
 app.include_router(flocks.router)

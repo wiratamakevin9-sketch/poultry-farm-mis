@@ -1,14 +1,21 @@
-import { Eye, EyeOff, LogIn } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
-import { ApiError, NetworkError, login } from '../api/client'
-import { Banner, Button, Card, Field } from '../components/ui'
+import { Eye, EyeOff, LogIn, UserPlus } from 'lucide-react'
+import { useEffect, useState, type FormEvent } from 'react'
+import { ApiError, NetworkError, authConfig, login } from '../api/client'
+import { Banner, Button, Card, Field, LinkButton } from '../components/ui'
 
 export default function LoginPage() {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
+  const [registrationEnabled, setRegistrationEnabled] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    authConfig()
+      .then((c) => setRegistrationEnabled(c.registration_enabled))
+      .catch(() => {})
+  }, [])
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -87,6 +94,18 @@ export default function LoginPage() {
             </Button>
           </form>
         </Card>
+
+        {registrationEnabled && (
+          <LinkButton
+            to="/daftar"
+            variant="secondary"
+            size="lg"
+            fullWidth
+            icon={<UserPlus size={20} aria-hidden />}
+          >
+            Daftar peternakan baru
+          </LinkButton>
+        )}
       </div>
     </main>
   )

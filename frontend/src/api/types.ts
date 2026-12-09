@@ -2,6 +2,19 @@ import type { Role, SessionUser } from '../auth/storage'
 
 export type User = SessionUser
 
+export interface FarmProfile {
+  id: string
+  name: string
+  address: string
+  latitude: number | null
+  longitude: number | null
+  egg_weight_g: number
+  eggs_per_tray: number
+  feed_low_days: number
+  timezone: string
+  created_at: string
+}
+
 export interface Flock {
   id: string
   house_id: string

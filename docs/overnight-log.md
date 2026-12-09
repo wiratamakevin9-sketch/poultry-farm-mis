@@ -99,3 +99,21 @@ Verified attached image (`System functionality: 14 use cases`, BIT304 Interim Pr
   - Backend (`uv run pytest`): **157 passed, 0 failed, 0 skipped**
   - Frontend (`npm test`): **81 passed, 0 failed, 0 skipped** (15 test files)
   - E2E (`npm run test:e2e`): **12 passed, 0 failed, 0 skipped** (9 existing + 3 new Phase U tests: 360/768/1280 overflow, axe-core 0 serious/critical violations, offline bundled fonts/icons & text size scaling; worker touch targets >= 48px at 360px).
+
+---
+
+## Phase 1: Multi-farm & Registration (UC1, UC3)
+- **Completed:** 2026-12-10 01:13 WITA
+- **What was built:**
+  - `farms` table (`name`, `address`, `latitude`, `longitude`, `egg_weight_g`, `eggs_per_tray`, `feed_low_days`, `timezone`) and `farm_id` NOT NULL + FK + index on all 14 farm tables via reversible Alembic migration `a1b2c3d4e501` (migrates existing single-farm rows into default farm; converts `chicken_houses.name` and `buyers.name` uniques to per-farm composite uniques; keeps `users.username` globally unique).
+  - Strict `farm_id` isolation across every backend router, sync push/pull, stock/report helpers, photo files, and PDFs. Per-farm settings read from `Farm` (with env defaults for new farms).
+  - UC1: `GET /api/auth/config`, `POST /api/auth/register` (disabled with Indonesian 403 unless `REGISTRATION_ENABLED=true`, password >= 8, argon2 hash, creates farm + OWNER and logs in), `RegisterPage.tsx`, conditional link on `LoginPage.tsx`.
+  - UC3: `GET /api/farm`, `PATCH /api/farm`, `FarmSettingsPage.tsx` ("Atur peternakan"), linked in `MorePage.tsx`, dynamic farm name in `TopBar` and PDFs.
+  - Updated `README.md` with registration & `REGISTRATION_ENABLED`.
+- **Decisions without asking:**
+  - Seeded default farm coordinates (`-8.536, 115.402`, Getakan, Klungkung, Bali) for development only; user can adjust exact coordinates in *Atur peternakan*.
+- **Test results:**
+  - Alembic migration `a1b2c3d4e501`: upgrade, downgrade, and re-upgrade verified.
+  - Backend (`uv run pytest`): **163 passed, 0 failed, 0 skipped** (52.43s)
+  - Frontend (`npm test`): **82 passed, 0 failed, 0 skipped** (16 test files, 8.81s)
+  - E2E (`npm run test:e2e`): **12 passed, 0 failed, 0 skipped** (31.8s)

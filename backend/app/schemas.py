@@ -37,10 +37,47 @@ class RefreshRequest(BaseModel):
 
 class UserOut(ORMModel):
     id: uuid.UUID
+    farm_id: uuid.UUID
+    farm_name: str = ""
     username: str
     full_name: str
     role: Role
     is_active: bool
+
+
+class AuthConfig(BaseModel):
+    registration_enabled: bool
+
+
+class RegisterRequest(BaseModel):
+    owner_name: str = Field(min_length=1, max_length=100)
+    username: str = Field(min_length=3, max_length=50, pattern=r"^[a-zA-Z0-9._]+$")
+    password: str = Field(min_length=8, max_length=100)
+    farm_name: str = Field(min_length=1, max_length=100)
+
+
+class FarmOut(ORMModel):
+    id: uuid.UUID
+    name: str
+    address: str
+    latitude: float | None
+    longitude: float | None
+    egg_weight_g: int
+    eggs_per_tray: int
+    feed_low_days: int
+    timezone: str
+    created_at: datetime
+
+
+class FarmUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=100)
+    address: str | None = Field(default=None, max_length=500)
+    latitude: float | None = Field(default=None, ge=-90, le=90)
+    longitude: float | None = Field(default=None, ge=-180, le=180)
+    egg_weight_g: int | None = Field(default=None, gt=0, le=200)
+    eggs_per_tray: int | None = Field(default=None, gt=0, le=100)
+    feed_low_days: int | None = Field(default=None, gt=0, le=90)
+    timezone: str | None = Field(default=None, min_length=1, max_length=50)
 
 
 class TokenPair(BaseModel):

@@ -1,4 +1,4 @@
-"""Buyers and egg sales (ADR 0003): in kg at a price per kg, never more than in stock."""
+"""Buyers and egg sales (ADR 0003): per farm, in kg at a price per kg."""
 
 import uuid
 from datetime import date
@@ -12,15 +12,12 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.deps import DbSession, OwnerUser
 from app.farm_time import farm_today
-from app.models import Buyer, EggSale
+from app.models import Buyer, EggSale, Farm
 from app.routers.stock import GRADE_NAMES
 from app.schemas import BuyerIn, BuyerOut, BuyerUpdate, SaleIn, SaleOut
 from app.stock import egg_stock
 
 router = APIRouter(tags=["sales"])
-
-
-# ---------- buyers ----------
 
 
 def _commit_unique_name(db: Session) -> None:
@@ -32,30 +29,39 @@ def _commit_unique_name(db: Session) -> None:
 
 
 @router.get("/api/buyers")
-def list_buyers(db: DbSession, _: OwnerUser) -> list[BuyerOut]:
-    return [BuyerOut.model_validate(b) for b in db.scalars(select(Buyer).order_by(Buyer.name))]
+def list_buyers(db: DbSession, owner: OwnerUser) -> list[BuyerOut]:
+    return [
+        BuyerOut.model_validate(b)
+        for b in db.scalars(
+            select(Buyer).where(Buyer.farm_id == owner.farm_id).order_by(Buyer.name)
+        )
+    ]
 
 
 @router.post("/api/buyers", status_code=status.HTTP_201_CREATED)
-def create_buyer(body: BuyerIn, db: DbSession, _: OwnerUser) -> BuyerOut:
-    buyer = Buyer(name=body.name.strip(), phone=body.phone.strip(), notes=body.notes.strip())
+def create_buyer(body: BuyerIn, db: DbSession, owner: OwnerUser) -> BuyerOut:
+    buyer = Buyer(
+        farm_id=owner.farm_id,
+        name=body.name.strip(),
+        phone=body.phone.strip(),
+        notes=body.notes.strip(),
+    )
     db.add(buyer)
     _commit_unique_name(db)
     return BuyerOut.model_validate(buyer)
 
 
 @router.patch("/api/buyers/{buyer_id}")
-def update_buyer(buyer_id: uuid.UUID, body: BuyerUpdate, db: DbSession, _: OwnerUser) -> BuyerOut:
+def update_buyer(
+    buyer_id: uuid.UUID, body: BuyerUpdate, db: DbSession, owner: OwnerUser
+) -> BuyerOut:
     buyer = db.get(Buyer, buyer_id)
-    if buyer is None:
+    if buyer is None or buyer.farm_id != owner.farm_id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Pembeli tidak ditemukan.")
     for field, value in body.model_dump(exclude_unset=True).items():
         setattr(buyer, field, value.strip() if isinstance(value, str) else value)
     _commit_unique_name(db)
     return BuyerOut.model_validate(buyer)
-
-
-# ---------- sales ----------
 
 
 def sale_out(db: Session, sale: EggSale) -> SaleOut:
@@ -77,12 +83,16 @@ def sale_out(db: Session, sale: EggSale) -> SaleOut:
 @router.get("/api/sales")
 def list_sales(
     db: DbSession,
-    _: OwnerUser,
+    owner: OwnerUser,
     date_from: date | None = None,
     date_to: date | None = None,
     buyer_id: uuid.UUID | None = None,
 ) -> list[SaleOut]:
-    query = select(EggSale).order_by(EggSale.sale_date.desc(), EggSale.created_at.desc())
+    query = (
+        select(EggSale)
+        .where(EggSale.farm_id == owner.farm_id)
+        .order_by(EggSale.sale_date.desc(), EggSale.created_at.desc())
+    )
     if date_from is not None:
         query = query.where(EggSale.sale_date >= date_from)
     if date_to is not None:
@@ -99,18 +109,21 @@ def create_sale(body: SaleIn, db: DbSession, owner: OwnerUser) -> SaleOut:
             status.HTTP_422_UNPROCESSABLE_CONTENT, "Tanggal tidak boleh di masa depan."
         )
     buyer = db.get(Buyer, body.buyer_id)
-    if buyer is None or not buyer.is_active:
+    if buyer is None or buyer.farm_id != owner.farm_id or not buyer.is_active:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Pembeli tidak ditemukan atau nonaktif.")
 
+    farm = db.get(Farm, owner.farm_id)
+    egg_weight_g = farm.egg_weight_g if farm else settings.egg_weight_g
     estimated = body.quantity is None
-    quantity = body.quantity or max(1, round(body.weight_kg * 1000 / settings.egg_weight_g))
-    available = egg_stock(db)[body.grade]
+    quantity = body.quantity or max(1, round(body.weight_kg * 1000 / egg_weight_g))
+    available = egg_stock(db, owner.farm_id)[body.grade]
     if quantity > available:
         raise HTTPException(
             status.HTTP_409_CONFLICT,
             f"Stok {GRADE_NAMES[body.grade]} hanya {available} butir.",
         )
     sale = EggSale(
+        farm_id=owner.farm_id,
         sale_date=body.sale_date,
         buyer_id=buyer.id,
         grade=body.grade,
@@ -128,10 +141,9 @@ def create_sale(body: SaleIn, db: DbSession, owner: OwnerUser) -> SaleOut:
 
 
 @router.delete("/api/sales/{sale_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_sale(sale_id: uuid.UUID, db: DbSession, _: OwnerUser) -> None:
-    """For correcting a mistake; the eggs go back into the stock."""
+def delete_sale(sale_id: uuid.UUID, db: DbSession, owner: OwnerUser) -> None:
     sale = db.get(EggSale, sale_id)
-    if sale is None:
+    if sale is None or sale.farm_id != owner.farm_id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Penjualan tidak ditemukan.")
     db.delete(sale)
     db.commit()

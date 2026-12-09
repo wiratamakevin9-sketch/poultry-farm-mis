@@ -14,6 +14,8 @@ import { useSession } from './auth/useSession'
 import Layout from './components/Layout'
 import { Skeleton, type NavItem } from './components/ui'
 import LoginPage from './pages/LoginPage'
+import RegisterPage from './pages/RegisterPage'
+import FarmSettingsPage from './pages/owner/FarmSettingsPage'
 import HousesPage from './pages/owner/HousesPage'
 import MorePage from './pages/owner/MorePage'
 import OwnerConflictsPage from './pages/owner/OwnerConflictsPage'
@@ -33,7 +35,14 @@ const DashboardPage = lazy(() => import('./pages/owner/DashboardPage'))
 export default function App() {
   const session = useSession()
 
-  if (!session) return <LoginPage />
+  if (!session) {
+    return (
+      <Routes>
+        <Route path="/daftar" element={<RegisterPage />} />
+        <Route path="*" element={<LoginPage />} />
+      </Routes>
+    )
+  }
 
   if (session.user.role === 'OWNER') return <OwnerApp user={session.user} />
   return <WorkerApp user={session.user} />
@@ -73,7 +82,12 @@ function OwnerApp({ user }: { user: SessionUser }) {
   ]
 
   return (
-    <Layout user={user} bottomItems={bottomItems} sideItems={sideItems}>
+    <Layout
+      user={user}
+      farmName={user.farm_name || 'Peternakan Beneng Bahagia'}
+      bottomItems={bottomItems}
+      sideItems={sideItems}
+    >
       <Routes>
         <Route
           path="/pemilik/dashboard"
@@ -91,6 +105,7 @@ function OwnerApp({ user }: { user: SessionUser }) {
         <Route path="/pemilik/penjualan" element={<SalesPage />} />
         <Route path="/pemilik/stok" element={<StockPage />} />
         <Route path="/pemilik/lainnya" element={<MorePage />} />
+        <Route path="/pemilik/peternakan" element={<FarmSettingsPage />} />
         <Route path="/pemilik/kandang" element={<HousesPage />} />
         <Route path="/pemilik/pengguna" element={<UsersPage />} />
         <Route path="*" element={<Navigate to="/pemilik/dashboard" replace />} />

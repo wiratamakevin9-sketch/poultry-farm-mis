@@ -9,6 +9,7 @@ from sqlalchemy import (
     Date,
     DateTime,
     Enum,
+    Float,
     ForeignKey,
     Index,
     Integer,
@@ -16,6 +17,7 @@ from sqlalchemy import (
     Sequence,
     String,
     Text,
+    UniqueConstraint,
     Uuid,
     func,
     text,
@@ -42,8 +44,8 @@ class ConflictStatus(enum.StrEnum):
 
 
 class PhotoKind(enum.StrEnum):
-    TRAY = "TRAY"  # UC13 egg tray photo
-    HEALTH = "HEALTH"  # UC14 health observation photo
+    TRAY = "TRAY"  # egg tray photo (optional UC4 attachment)
+    HEALTH = "HEALTH"  # health observation photo
 
 
 class TrayCategory(enum.StrEnum):
@@ -106,10 +108,34 @@ class TimestampMixin:
     )
 
 
+class Farm(TimestampMixin, Base):
+    """One poultry farm (tenant). Every table with farm data points here via farm_id."""
+
+    __tablename__ = "farms"
+    __table_args__ = (
+        CheckConstraint("egg_weight_g > 0", name="farm_egg_weight_positive"),
+        CheckConstraint("eggs_per_tray > 0", name="farm_eggs_per_tray_positive"),
+        CheckConstraint("feed_low_days > 0", name="farm_feed_low_days_positive"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    name: Mapped[str] = mapped_column(String(100))
+    address: Mapped[str] = mapped_column(Text, default="", server_default="")
+    latitude: Mapped[float | None] = mapped_column(Float, nullable=True)
+    longitude: Mapped[float | None] = mapped_column(Float, nullable=True)
+    egg_weight_g: Mapped[int] = mapped_column(Integer, default=62, server_default="62")
+    eggs_per_tray: Mapped[int] = mapped_column(Integer, default=30, server_default="30")
+    feed_low_days: Mapped[int] = mapped_column(Integer, default=7, server_default="7")
+    timezone: Mapped[str] = mapped_column(
+        String(50), default="Asia/Makassar", server_default="Asia/Makassar"
+    )
+
+
 class User(TimestampMixin, Base):
     __tablename__ = "users"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    farm_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("farms.id"), index=True)
     username: Mapped[str] = mapped_column(String(50), unique=True)
     full_name: Mapped[str] = mapped_column(String(100))
     password_hash: Mapped[str] = mapped_column(String(255))
@@ -121,10 +147,14 @@ class User(TimestampMixin, Base):
 
 class ChickenHouse(TimestampMixin, Base):
     __tablename__ = "chicken_houses"
-    __table_args__ = (CheckConstraint("capacity > 0", name="capacity_positive"),)
+    __table_args__ = (
+        CheckConstraint("capacity > 0", name="capacity_positive"),
+        UniqueConstraint("farm_id", "name", name="uq_chicken_houses_farm_name"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
-    name: Mapped[str] = mapped_column(String(50), unique=True)
+    farm_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("farms.id"), index=True)
+    name: Mapped[str] = mapped_column(String(50))
     capacity: Mapped[int] = mapped_column(Integer)
     is_active: Mapped[bool] = mapped_column(default=True)
 
@@ -143,6 +173,7 @@ class Flock(TimestampMixin, Base):
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    farm_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("farms.id"), index=True)
     house_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("chicken_houses.id"))
     breed: Mapped[str] = mapped_column(String(100))
     placement_date: Mapped[date] = mapped_column(Date)
@@ -177,6 +208,7 @@ class DailyRecord(Base):
 
     # Generated on the device, so pushing the same record twice never duplicates it.
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
+    farm_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("farms.id"), index=True)
     house_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("chicken_houses.id"))
     flock_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("flocks.id"))
     record_date: Mapped[date] = mapped_column(Date)
@@ -204,6 +236,7 @@ class SyncConflict(Base):
     __tablename__ = "sync_conflicts"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    farm_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("farms.id"), index=True)
     # The record kept on the server.
     record_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("daily_records.id"))
     # The record id the device sent (differs from record_id for DUPLICATE_DAY).
@@ -241,6 +274,7 @@ class Photo(Base):
 
     # Generated on the phone, so uploading the same photo twice stores it once.
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
+    farm_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("farms.id"), index=True)
     kind: Mapped[PhotoKind] = mapped_column(_enum(PhotoKind, "photo_kind"))
     house_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("chicken_houses.id"))
     # TRAY photos belong to the daily record of this house and day.
@@ -260,7 +294,7 @@ class Photo(Base):
 
 
 class HealthObservation(Base):
-    """UC14: what a worker saw in a house. Never a diagnosis (see CLAUDE.md)."""
+    """What a worker saw in a house (UC4 symptoms + UC10). Never a diagnosis."""
 
     __tablename__ = "health_observations"
     __table_args__ = (
@@ -272,6 +306,7 @@ class HealthObservation(Base):
 
     # Generated on the phone, so sending it twice stores it once.
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
+    farm_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("farms.id"), index=True)
     house_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("chicken_houses.id"))
     observed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     # Codes from app.symptoms.SYMPTOMS.
@@ -303,6 +338,7 @@ class VaccinationSchedule(TimestampMixin, Base):
     __table_args__ = (Index("ix_vaccination_schedules_date", "scheduled_date"),)
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    farm_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("farms.id"), index=True)
     house_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("chicken_houses.id"))
     scheduled_date: Mapped[date] = mapped_column(Date)
     vaccine_name: Mapped[str] = mapped_column(String(100))
@@ -330,6 +366,7 @@ class Treatment(TimestampMixin, Base):
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    farm_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("farms.id"), index=True)
     house_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("chicken_houses.id"))
     medicine_name: Mapped[str] = mapped_column(String(100))
     dose: Mapped[str] = mapped_column(Text, default="")  # dose and how it is given
@@ -347,6 +384,7 @@ class EggDisposal(Base):
     __table_args__ = (CheckConstraint("quantity > 0", name="disposal_quantity_positive"),)
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    farm_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("farms.id"), index=True)
     disposal_date: Mapped[date] = mapped_column(Date)
     grade: Mapped[EggGrade] = mapped_column(_enum(EggGrade, "egg_grade"))
     quantity: Mapped[int] = mapped_column(Integer)  # eggs
@@ -361,6 +399,7 @@ class StockAdjustment(Base):
     __tablename__ = "stock_adjustments"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    farm_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("farms.id"), index=True)
     adjust_date: Mapped[date] = mapped_column(Date)
     item: Mapped[StockItem] = mapped_column(_enum(StockItem, "stock_item"))
     # Eggs for egg items, kg for feed. Positive adds to the stock.
@@ -373,9 +412,11 @@ class StockAdjustment(Base):
 
 class Buyer(TimestampMixin, Base):
     __tablename__ = "buyers"
+    __table_args__ = (UniqueConstraint("farm_id", "name", name="uq_buyers_farm_name"),)
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
-    name: Mapped[str] = mapped_column(String(100), unique=True)
+    farm_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("farms.id"), index=True)
+    name: Mapped[str] = mapped_column(String(100))
     phone: Mapped[str] = mapped_column(String(30), default="")
     notes: Mapped[str] = mapped_column(Text, default="")
     is_active: Mapped[bool] = mapped_column(default=True)
@@ -394,6 +435,7 @@ class EggSale(Base):
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    farm_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("farms.id"), index=True)
     sale_date: Mapped[date] = mapped_column(Date)
     buyer_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("buyers.id"))
     grade: Mapped[EggGrade] = mapped_column(_enum(EggGrade, "egg_grade"))
@@ -414,6 +456,7 @@ class FeedPurchase(Base):
     __table_args__ = (CheckConstraint("quantity_kg > 0", name="feed_quantity_positive"),)
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    farm_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("farms.id"), index=True)
     purchase_date: Mapped[date] = mapped_column(Date)
     quantity_kg: Mapped[Decimal] = mapped_column(Numeric(10, 2))
     supplier: Mapped[str] = mapped_column(String(100), default="")

@@ -1,4 +1,4 @@
-"""Egg and feed stock for the owner (ADR 0003)."""
+"""Egg and feed stock for the owner, scoped per farm (ADR 0003)."""
 
 from datetime import timedelta
 from decimal import Decimal
@@ -9,7 +9,7 @@ from sqlalchemy import select
 from app.config import settings
 from app.deps import DbSession, OwnerUser
 from app.farm_time import farm_today
-from app.models import EggDisposal, EggGrade, FeedPurchase, StockAdjustment, StockItem, User
+from app.models import EggDisposal, EggGrade, Farm, FeedPurchase, StockAdjustment, StockItem, User
 from app.schemas import (
     EggCountIn,
     EggDisposalIn,
@@ -32,19 +32,29 @@ GRADE_NAMES = {
 }
 
 
-def kg(eggs: int) -> float:
-    return round(eggs * settings.egg_weight_g / 1000, 1)
+def kg(eggs: int, egg_weight_g: int) -> float:
+    return round(eggs * egg_weight_g / 1000, 1)
+
+
+def _farm_settings(db: DbSession, owner: OwnerUser) -> tuple[int, int]:
+    farm = db.get(Farm, owner.farm_id)
+    if farm is None:
+        return settings.egg_weight_g, settings.feed_low_days
+    return farm.egg_weight_g, farm.feed_low_days
 
 
 @router.get("/eggs")
-def get_egg_stock(db: DbSession, _: OwnerUser) -> EggStockOut:
-    stock = egg_stock(db)
+def get_egg_stock(db: DbSession, owner: OwnerUser) -> EggStockOut:
+    egg_weight_g, _ = _farm_settings(db, owner)
+    stock = egg_stock(db, owner.farm_id)
     return EggStockOut(
         lines=[
-            EggStockLine(grade=g, eggs=stock[g], kg=kg(stock[g]), sellable=g in SELLABLE)
+            EggStockLine(
+                grade=g, eggs=stock[g], kg=kg(stock[g], egg_weight_g), sellable=g in SELLABLE
+            )
             for g in EggGrade
         ],
-        egg_weight_g=settings.egg_weight_g,
+        egg_weight_g=egg_weight_g,
     )
 
 
@@ -54,7 +64,7 @@ def dispose_eggs(body: EggDisposalIn, db: DbSession, owner: OwnerUser) -> EggSto
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT, "Tanggal tidak boleh di masa depan."
         )
-    available = egg_stock(db)[body.grade]
+    available = egg_stock(db, owner.farm_id)[body.grade]
     if body.quantity > available:
         raise HTTPException(
             status.HTTP_409_CONFLICT,
@@ -62,6 +72,7 @@ def dispose_eggs(body: EggDisposalIn, db: DbSession, owner: OwnerUser) -> EggSto
         )
     db.add(
         EggDisposal(
+            farm_id=owner.farm_id,
             disposal_date=body.disposal_date,
             grade=body.grade,
             quantity=body.quantity,
@@ -76,10 +87,11 @@ def dispose_eggs(body: EggDisposalIn, db: DbSession, owner: OwnerUser) -> EggSto
 @router.post("/eggs/count", status_code=status.HTTP_201_CREATED)
 def count_eggs(body: EggCountIn, db: DbSession, owner: OwnerUser) -> EggStockOut:
     """Record a physical count; the stock becomes exactly what was counted."""
-    delta = body.counted - egg_stock(db)[body.grade]
+    delta = body.counted - egg_stock(db, owner.farm_id)[body.grade]
     if delta != 0:
         db.add(
             StockAdjustment(
+                farm_id=owner.farm_id,
                 adjust_date=farm_today(),
                 item=GRADE_ITEMS[body.grade],
                 delta=Decimal(delta),
@@ -93,10 +105,11 @@ def count_eggs(body: EggCountIn, db: DbSession, owner: OwnerUser) -> EggStockOut
 
 
 @router.get("/movements")
-def movements(db: DbSession, _: OwnerUser, days: int = 30) -> list[StockMovement]:
-    """Disposals and counts of the last `days` days (production and sales are elsewhere)."""
+def movements(db: DbSession, owner: OwnerUser, days: int = 30) -> list[StockMovement]:
     since = farm_today() - timedelta(days=days)
-    names = {u.id: u.full_name for u in db.scalars(select(User))}
+    names = {
+        u.id: u.full_name for u in db.scalars(select(User).where(User.farm_id == owner.farm_id))
+    }
     items = (
         [
             StockMovement(
@@ -107,7 +120,11 @@ def movements(db: DbSession, _: OwnerUser, days: int = 30) -> list[StockMovement
                 note=d.reason,
                 by=names.get(d.created_by, ""),
             )
-            for d in db.scalars(select(EggDisposal).where(EggDisposal.disposal_date >= since))
+            for d in db.scalars(
+                select(EggDisposal).where(
+                    EggDisposal.farm_id == owner.farm_id, EggDisposal.disposal_date >= since
+                )
+            )
         ]
         + [
             StockMovement(
@@ -118,7 +135,12 @@ def movements(db: DbSession, _: OwnerUser, days: int = 30) -> list[StockMovement
                 note=a.reason,
                 by=names.get(a.created_by, ""),
             )
-            for a in db.scalars(select(StockAdjustment).where(StockAdjustment.adjust_date >= since))
+            for a in db.scalars(
+                select(StockAdjustment).where(
+                    StockAdjustment.farm_id == owner.farm_id,
+                    StockAdjustment.adjust_date >= since,
+                )
+            )
         ]
         + [
             StockMovement(
@@ -129,7 +151,11 @@ def movements(db: DbSession, _: OwnerUser, days: int = 30) -> list[StockMovement
                 note=" · ".join(x for x in (p.supplier, p.notes) if x),
                 by=names.get(p.created_by, ""),
             )
-            for p in db.scalars(select(FeedPurchase).where(FeedPurchase.purchase_date >= since))
+            for p in db.scalars(
+                select(FeedPurchase).where(
+                    FeedPurchase.farm_id == owner.farm_id, FeedPurchase.purchase_date >= since
+                )
+            )
         ]
     )
     return sorted(items, key=lambda m: m.date, reverse=True)
@@ -139,15 +165,16 @@ def movements(db: DbSession, _: OwnerUser, days: int = 30) -> list[StockMovement
 
 
 @router.get("/feed")
-def get_feed_stock(db: DbSession, _: OwnerUser) -> FeedStockOut:
-    stock = feed_stock_kg(db)
-    per_day = recent_feed_per_day(db, farm_today())
+def get_feed_stock(db: DbSession, owner: OwnerUser) -> FeedStockOut:
+    _, feed_low_days = _farm_settings(db, owner)
+    stock = feed_stock_kg(db, owner.farm_id)
+    per_day = recent_feed_per_day(db, owner.farm_id, farm_today())
     days_left = round(float(stock / per_day), 1) if per_day > 0 else None
     return FeedStockOut(
         stock_kg=stock,
         per_day_kg=per_day.quantize(Decimal("0.1")),
         days_left=days_left,
-        low=days_left is not None and days_left < settings.feed_low_days,
+        low=days_left is not None and days_left < feed_low_days,
     )
 
 
@@ -159,6 +186,7 @@ def buy_feed(body: FeedPurchaseIn, db: DbSession, owner: OwnerUser) -> FeedStock
         )
     db.add(
         FeedPurchase(
+            farm_id=owner.farm_id,
             purchase_date=body.purchase_date,
             quantity_kg=body.quantity_kg,
             supplier=body.supplier.strip(),
@@ -173,11 +201,11 @@ def buy_feed(body: FeedPurchaseIn, db: DbSession, owner: OwnerUser) -> FeedStock
 
 @router.post("/feed/count", status_code=status.HTTP_201_CREATED)
 def count_feed(body: FeedCountIn, db: DbSession, owner: OwnerUser) -> FeedStockOut:
-    """Record the feed actually in the store; the difference is an adjustment."""
-    delta = body.counted_kg - feed_stock_kg(db)
+    delta = body.counted_kg - feed_stock_kg(db, owner.farm_id)
     if delta != 0:
         db.add(
             StockAdjustment(
+                farm_id=owner.farm_id,
                 adjust_date=farm_today(),
                 item=StockItem.FEED,
                 delta=delta,

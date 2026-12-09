@@ -2,6 +2,8 @@ export type Role = 'OWNER' | 'WORKER'
 
 export interface SessionUser {
   id: string
+  farm_id?: string
+  farm_name?: string
   username: string
   full_name: string
   role: Role

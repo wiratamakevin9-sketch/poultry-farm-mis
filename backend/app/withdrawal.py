@@ -27,10 +27,15 @@ def withdrawal_until(db: Session, house_id: uuid.UUID, day: date) -> date | None
     return max(ends, default=None)
 
 
-def withheld_days(db: Session) -> dict[uuid.UUID, list[tuple[date, date]]]:
+def withheld_days(
+    db: Session, farm_id: uuid.UUID | None = None
+) -> dict[uuid.UUID, list[tuple[date, date]]]:
     """Per house, the (first, last) day ranges whose eggs are withheld."""
+    query = select(Treatment)
+    if farm_id is not None:
+        query = query.where(Treatment.farm_id == farm_id)
     ranges: dict[uuid.UUID, list[tuple[date, date]]] = {}
-    for t in db.scalars(select(Treatment)):
+    for t in db.scalars(query):
         ranges.setdefault(t.house_id, []).append((t.start_date, withheld_until(t)))
     return ranges
 

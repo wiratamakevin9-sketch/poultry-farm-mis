@@ -17,12 +17,14 @@ router = APIRouter(prefix="/api/records", tags=["records"])
 @router.get("")
 def list_records(
     db: DbSession,
-    _: OwnerUser,
+    owner: OwnerUser,
     house_id: uuid.UUID | None = None,
     date_from: date | None = None,
     date_to: date | None = None,
 ) -> list[OwnerRecordOut]:
-    query = select(DailyRecord).where(DailyRecord.deleted_at.is_(None))
+    query = select(DailyRecord).where(
+        DailyRecord.farm_id == owner.farm_id, DailyRecord.deleted_at.is_(None)
+    )
     if house_id is not None:
         query = query.where(DailyRecord.house_id == house_id)
     if date_from is not None:
@@ -33,13 +35,18 @@ def list_records(
 
     birds = start_of_day_birds(db, {r.flock_id for r in records})
     names: dict[uuid.UUID, str] = defaultdict(str)
-    names.update({u.id: u.full_name for u in db.scalars(select(User))})
-    houses = {h.id: h.name for h in db.scalars(select(ChickenHouse))}
+    names.update(
+        {u.id: u.full_name for u in db.scalars(select(User).where(User.farm_id == owner.farm_id))}
+    )
+    houses = {
+        h.id: h.name
+        for h in db.scalars(select(ChickenHouse).where(ChickenHouse.farm_id == owner.farm_id))
+    }
     photo_counts = {
         (house, day): count
         for house, day, count in db.execute(
             select(Photo.house_id, Photo.record_date, func.count())
-            .where(Photo.kind == PhotoKind.TRAY)
+            .where(Photo.farm_id == owner.farm_id, Photo.kind == PhotoKind.TRAY)
             .group_by(Photo.house_id, Photo.record_date)
         )
     }
@@ -64,10 +71,10 @@ def list_records(
 
 
 @router.delete("/{record_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_record(record_id: uuid.UUID, db: DbSession, _: OwnerUser) -> None:
+def delete_record(record_id: uuid.UUID, db: DbSession, owner: OwnerUser) -> None:
     lock_record_writes(db)
     record = db.get(DailyRecord, record_id)
-    if record is None or record.deleted_at is not None:
+    if record is None or record.farm_id != owner.farm_id or record.deleted_at is not None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Catatan tidak ditemukan.")
     # Soft delete: the row stays for audit; devices learn about it through pull.
     record.deleted_at = datetime.now(UTC)

@@ -25,20 +25,24 @@ def _commit_one_active(db: Session) -> None:
 
 @router.get("")
 def list_flocks(
-    db: DbSession, _: CurrentUser, house_id: uuid.UUID | None = None
+    db: DbSession, user: CurrentUser, house_id: uuid.UUID | None = None
 ) -> list[FlockWithBirds]:
-    query = select(Flock).order_by(Flock.placement_date.desc())
+    query = (
+        select(Flock)
+        .where(Flock.farm_id == user.farm_id)
+        .order_by(Flock.placement_date.desc())
+    )
     if house_id is not None:
         query = query.where(Flock.house_id == house_id)
     return [flock_with_birds(db, f) for f in db.scalars(query)]
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
-def create_flock(body: FlockCreate, db: DbSession, _: OwnerUser) -> FlockWithBirds:
+def create_flock(body: FlockCreate, db: DbSession, owner: OwnerUser) -> FlockWithBirds:
     house = db.get(ChickenHouse, body.house_id)
-    if house is None or not house.is_active:
+    if house is None or house.farm_id != owner.farm_id or not house.is_active:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Kandang tidak ditemukan atau nonaktif.")
-    flock = Flock(**body.model_dump())
+    flock = Flock(farm_id=owner.farm_id, **body.model_dump())
     flock.breed = flock.breed.strip()
     db.add(flock)
     _commit_one_active(db)
@@ -47,10 +51,10 @@ def create_flock(body: FlockCreate, db: DbSession, _: OwnerUser) -> FlockWithBir
 
 @router.patch("/{flock_id}")
 def update_flock(
-    flock_id: uuid.UUID, body: FlockUpdate, db: DbSession, _: OwnerUser
+    flock_id: uuid.UUID, body: FlockUpdate, db: DbSession, owner: OwnerUser
 ) -> FlockWithBirds:
     flock = db.get(Flock, flock_id)
-    if flock is None:
+    if flock is None or flock.farm_id != owner.farm_id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Flock tidak ditemukan.")
     for field, value in body.model_dump(exclude_unset=True).items():
         setattr(flock, field, value.strip() if isinstance(value, str) else value)

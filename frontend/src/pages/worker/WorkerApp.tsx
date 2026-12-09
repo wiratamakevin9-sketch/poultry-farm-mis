@@ -59,7 +59,13 @@ function WorkerShell() {
   ]
 
   return (
-    <Layout user={user} bottomItems={bottomItems} status={<SyncStatus />} logoutWarning={warning}>
+    <Layout
+      user={user}
+      farmName={user.farm_name || 'Peternakan Beneng Bahagia'}
+      bottomItems={bottomItems}
+      status={<SyncStatus />}
+      logoutWarning={warning}
+    >
       <Routes>
         <Route path="/" element={<WorkerHome />} />
         <Route path="/catat/:houseId/:date" element={<RecordForm />} />

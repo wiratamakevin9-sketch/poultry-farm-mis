@@ -40,9 +40,9 @@ def house_out(db: Session, house: ChickenHouse) -> HouseOut:
     return out
 
 
-def _get_house(db: Session, house_id: uuid.UUID) -> ChickenHouse:
+def _get_house(db: Session, house_id: uuid.UUID, farm_id: uuid.UUID) -> ChickenHouse:
     house = db.get(ChickenHouse, house_id)
-    if house is None:
+    if house is None or house.farm_id != farm_id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Kandang tidak ditemukan.")
     return house
 
@@ -56,22 +56,28 @@ def _commit_unique_name(db: Session) -> None:
 
 
 @router.get("")
-def list_houses(db: DbSession, _: CurrentUser) -> list[HouseOut]:
-    houses = db.scalars(select(ChickenHouse).order_by(ChickenHouse.name))
+def list_houses(db: DbSession, user: CurrentUser) -> list[HouseOut]:
+    houses = db.scalars(
+        select(ChickenHouse)
+        .where(ChickenHouse.farm_id == user.farm_id)
+        .order_by(ChickenHouse.name)
+    )
     return [house_out(db, h) for h in houses]
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
-def create_house(body: HouseCreate, db: DbSession, _: OwnerUser) -> HouseOut:
-    house = ChickenHouse(name=body.name.strip(), capacity=body.capacity)
+def create_house(body: HouseCreate, db: DbSession, owner: OwnerUser) -> HouseOut:
+    house = ChickenHouse(farm_id=owner.farm_id, name=body.name.strip(), capacity=body.capacity)
     db.add(house)
     _commit_unique_name(db)
     return house_out(db, house)
 
 
 @router.patch("/{house_id}")
-def update_house(house_id: uuid.UUID, body: HouseUpdate, db: DbSession, _: OwnerUser) -> HouseOut:
-    house = _get_house(db, house_id)
+def update_house(
+    house_id: uuid.UUID, body: HouseUpdate, db: DbSession, owner: OwnerUser
+) -> HouseOut:
+    house = _get_house(db, house_id, owner.farm_id)
     changes = body.model_dump(exclude_unset=True)
     if changes.get("is_active") is False and active_flock(db, house.id) is not None:
         raise HTTPException(

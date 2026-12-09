@@ -20,6 +20,7 @@ def _record(db: Session, record_date: date) -> DailyRecord:
     worker = db.scalar(select(User).where(User.username == "pekerja1"))
     return DailyRecord(
         id=uuid.uuid4(),
+        farm_id=house.farm_id,
         house_id=house.id,
         flock_id=flock.id,
         record_date=record_date,
@@ -39,6 +40,7 @@ def test_only_one_active_flock_per_house(db: Session) -> None:
     house, _ = _house_and_flock(db)
     db.add(
         Flock(
+            farm_id=house.farm_id,
             house_id=house.id,
             breed="Lohmann",
             placement_date=date(2026, 5, 1),

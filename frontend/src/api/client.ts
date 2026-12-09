@@ -107,3 +107,25 @@ export async function login(username: string, password: string): Promise<Session
   saveSession(session)
   return session
 }
+
+export async function authConfig(): Promise<{ registration_enabled: boolean }> {
+  const response = await send('/auth/config', { method: 'GET' })
+  if (!response.ok) return { registration_enabled: false }
+  return (await response.json()) as { registration_enabled: boolean }
+}
+
+export async function registerOwner(payload: {
+  owner_name: string
+  username: string
+  password: string
+  farm_name: string
+}): Promise<Session> {
+  const response = await send('/auth/register', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+  if (!response.ok) throw new ApiError(response.status, await errorMessage(response))
+  const session = toSession(await response.json())
+  saveSession(session)
+  return session
+}

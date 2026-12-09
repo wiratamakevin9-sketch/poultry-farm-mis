@@ -34,9 +34,14 @@ def parent_ready(
 ) -> bool:
     """A photo is accepted only after the record or observation it belongs to."""
     if kind == PhotoKind.TRAY:
-        return record_date is not None and active_record_for(db, house_id, record_date) is not None
+        rec = active_record_for(db, house_id, record_date) if record_date is not None else None
+        return rec is not None and rec.farm_id == user.farm_id
     observation = db.get(HealthObservation, observation_id) if observation_id else None
-    return observation is not None and observation.created_by == user.id
+    return (
+        observation is not None
+        and observation.farm_id == user.farm_id
+        and observation.created_by == user.id
+    )
 
 
 @router.put("/{photo_id}")
@@ -57,7 +62,7 @@ async def upload_photo(
     """Upload a photo by its phone-made id. Sending it again is harmless."""
     existing = db.get(Photo, photo_id)
     if existing is not None:
-        if existing.uploaded_by != user.id:
+        if existing.uploaded_by != user.id or existing.farm_id != user.farm_id:
             raise HTTPException(status.HTTP_409_CONFLICT, "ID foto sudah dipakai.")
         response.status_code = status.HTTP_200_OK
         return PhotoOut.model_validate(existing)
@@ -68,11 +73,10 @@ async def upload_photo(
         )
     if kind == PhotoKind.HEALTH and observation_id is None:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Foto kesehatan butuh laporan.")
-    if db.get(ChickenHouse, house_id) is None:
+    house = db.get(ChickenHouse, house_id)
+    if house is None or house.farm_id != user.farm_id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Kandang tidak ditemukan.")
     if not parent_ready(db, kind, house_id, record_date, observation_id, user):
-        # The phone sends records before photos; this only happens if the record was
-        # rejected or is still waiting. The phone keeps the photo and tries again later.
         raise HTTPException(status.HTTP_409_CONFLICT, "Catatan untuk foto ini belum ada di server.")
 
     data = await file.read(settings.max_photo_bytes + 1)
@@ -89,6 +93,7 @@ async def upload_photo(
     relative = store(photo_id, jpeg)
     photo = Photo(
         id=photo_id,
+        farm_id=user.farm_id,
         kind=kind,
         house_id=house_id,
         record_date=record_date if kind == PhotoKind.TRAY else None,
@@ -107,7 +112,7 @@ async def upload_photo(
         db.commit()
     except Exception:
         db.rollback()
-        remove(relative)  # never leave a file without its database row
+        remove(relative)
         raise
     response.status_code = status.HTTP_201_CREATED
     return PhotoOut.model_validate(photo)
@@ -116,12 +121,12 @@ async def upload_photo(
 @router.get("")
 def list_photos(
     db: DbSession,
-    _: OwnerUser,
+    owner: OwnerUser,
     house_id: uuid.UUID | None = None,
     record_date: date | None = None,
     observation_id: uuid.UUID | None = None,
 ) -> list[PhotoOut]:
-    query = select(Photo).order_by(Photo.taken_at)
+    query = select(Photo).where(Photo.farm_id == owner.farm_id).order_by(Photo.taken_at)
     if house_id is not None:
         query = query.where(Photo.house_id == house_id)
     if record_date is not None:
@@ -134,7 +139,11 @@ def list_photos(
 @router.get("/{photo_id}/file")
 def photo_file(photo_id: uuid.UUID, db: DbSession, user: CurrentUser) -> FileResponse:
     photo = db.get(Photo, photo_id)
-    if photo is None or (user.role != Role.OWNER and photo.uploaded_by != user.id):
+    if (
+        photo is None
+        or photo.farm_id != user.farm_id
+        or (user.role != Role.OWNER and photo.uploaded_by != user.id)
+    ):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Foto tidak ditemukan.")
     path = full_path(photo.file_path)
     if not path.exists():

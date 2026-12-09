@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.birds import live_birds
 from app.farm_time import FARM_TZ
-from app.models import ChickenHouse, Flock, HealthObservation, Photo, User
+from app.models import ChickenHouse, Farm, Flock, HealthObservation, Photo, User
 from app.photo_files import full_path
 from app.symptoms import SYMPTOMS
 
@@ -44,15 +44,22 @@ def _fmt(number: int) -> str:
 
 
 class _Pdf(FPDF):
+    def __init__(self, farm_name: str = FARM_NAME, **kwargs) -> None:
+        super().__init__(**kwargs)
+        self.farm_name = farm_name
+
     def footer(self) -> None:
         self.set_y(-15)
         self.set_font("Helvetica", "I", 8)
         self.set_text_color(100)
-        self.cell(0, 10, f"{FARM_NAME} - halaman {self.page_no()}", align="C")
+        self.cell(0, 10, f"{latin(self.farm_name)} - halaman {self.page_no()}", align="C")
 
 
 def build_pdf(db: Session, observation: HealthObservation) -> bytes:
     house = db.get(ChickenHouse, observation.house_id)
+    farm = db.get(Farm, observation.farm_id)
+    farm_name = farm.name if farm else FARM_NAME
+    farm_place = farm.address if farm and farm.address else FARM_PLACE
     reporter = db.get(User, observation.created_by)
     flock = db.scalar(select(Flock).where(Flock.house_id == house.id, Flock.is_active))
     photos = list(
@@ -61,7 +68,7 @@ def build_pdf(db: Session, observation: HealthObservation) -> bytes:
         )
     )
 
-    pdf = _Pdf(format="A4")
+    pdf = _Pdf(farm_name=farm_name, format="A4")
     pdf.set_auto_page_break(auto=True, margin=20)
     pdf.add_page()
     width = pdf.epw
@@ -70,7 +77,7 @@ def build_pdf(db: Session, observation: HealthObservation) -> bytes:
     pdf.multi_cell(width, 8, "Laporan Pengamatan Kesehatan Ayam", new_x="LMARGIN", new_y="NEXT")
     pdf.set_font("Helvetica", "", 10)
     pdf.set_text_color(80)
-    pdf.multi_cell(width, 5, f"{FARM_NAME}, {FARM_PLACE}", new_x="LMARGIN", new_y="NEXT")
+    pdf.multi_cell(width, 5, latin(f"{farm_name}, {farm_place}"), new_x="LMARGIN", new_y="NEXT")
     pdf.ln(3)
 
     pdf.set_text_color(0)

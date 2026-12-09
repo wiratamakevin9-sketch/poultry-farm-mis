@@ -121,10 +121,14 @@ mode with Docker Compose or the preview build, not with `npm run dev`.
 
 Backend settings come from environment variables (or `backend/.env`):
 `DATABASE_URL`, `JWT_SECRET` (set a long random value outside development),
+`REGISTRATION_ENABLED` (`false` by default; set to `true` only when allowing new farm owners
+to self-register at `/daftar` via `POST /api/auth/register`),
 `ACCESS_TOKEN_MINUTES` (default 30), `REFRESH_TOKEN_DAYS` (default 30),
 `FARM_TIMEZONE` (default `Asia/Makassar`), `PHOTO_DIR` (default `data/photos`),
 `MAX_PHOTO_BYTES` (default 3 MB), `EGGS_PER_TRAY` (default 30), `EGG_WEIGHT_G` (average
 egg weight for kg estimates and FCR, default 62), `FEED_LOW_DAYS` (default 7).
+Per-farm settings (name, address, coordinates, egg weight, eggs per tray, feed low days) are
+stored per farm in the `farms` table and edited under **Lainnya → Atur peternakan**.
 
 ## Run the tests
 

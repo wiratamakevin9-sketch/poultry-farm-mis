@@ -47,9 +47,9 @@ def vaccination_out(db: Session, item: VaccinationSchedule) -> VaccinationOut:
     )
 
 
-def _get(db: Session, vaccination_id: uuid.UUID) -> VaccinationSchedule:
+def _get(db: Session, vaccination_id: uuid.UUID, farm_id: uuid.UUID) -> VaccinationSchedule:
     item = db.get(VaccinationSchedule, vaccination_id)
-    if item is None:
+    if item is None or item.farm_id != farm_id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Jadwal vaksinasi tidak ditemukan.")
     return item
 
@@ -57,13 +57,15 @@ def _get(db: Session, vaccination_id: uuid.UUID) -> VaccinationSchedule:
 @router.get("/api/vaccinations")
 def list_vaccinations(
     db: DbSession,
-    _: OwnerUser,
+    owner: OwnerUser,
     date_from: date | None = None,
     date_to: date | None = None,
     house_id: uuid.UUID | None = None,
 ) -> list[VaccinationOut]:
-    query = select(VaccinationSchedule).order_by(
-        VaccinationSchedule.scheduled_date, VaccinationSchedule.created_at
+    query = (
+        select(VaccinationSchedule)
+        .where(VaccinationSchedule.farm_id == owner.farm_id)
+        .order_by(VaccinationSchedule.scheduled_date, VaccinationSchedule.created_at)
     )
     if date_from is not None:
         query = query.where(VaccinationSchedule.scheduled_date >= date_from)
@@ -77,9 +79,10 @@ def list_vaccinations(
 @router.post("/api/vaccinations", status_code=status.HTTP_201_CREATED)
 def create_vaccination(body: VaccinationCreate, db: DbSession, owner: OwnerUser) -> VaccinationOut:
     house = db.get(ChickenHouse, body.house_id)
-    if house is None or not house.is_active:
+    if house is None or house.farm_id != owner.farm_id or not house.is_active:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Kandang tidak ditemukan atau nonaktif.")
     item = VaccinationSchedule(
+        farm_id=owner.farm_id,
         house_id=body.house_id,
         scheduled_date=body.scheduled_date,
         vaccine_name=body.vaccine_name.strip(),
@@ -94,9 +97,9 @@ def create_vaccination(body: VaccinationCreate, db: DbSession, owner: OwnerUser)
 
 @router.patch("/api/vaccinations/{vaccination_id}")
 def update_vaccination(
-    vaccination_id: uuid.UUID, body: VaccinationUpdate, db: DbSession, _: OwnerUser
+    vaccination_id: uuid.UUID, body: VaccinationUpdate, db: DbSession, owner: OwnerUser
 ) -> VaccinationOut:
-    item = _get(db, vaccination_id)
+    item = _get(db, vaccination_id, owner.farm_id)
     changes = body.model_dump(exclude_unset=True)
     if item.done_at is not None and {"scheduled_date", "vaccine_name", "method"} & set(changes):
         raise HTTPException(
@@ -109,8 +112,8 @@ def update_vaccination(
 
 
 @router.delete("/api/vaccinations/{vaccination_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_vaccination(vaccination_id: uuid.UUID, db: DbSession, _: OwnerUser) -> None:
-    item = _get(db, vaccination_id)
+def delete_vaccination(vaccination_id: uuid.UUID, db: DbSession, owner: OwnerUser) -> None:
+    item = _get(db, vaccination_id, owner.farm_id)
     if item.done_at is not None:
         raise HTTPException(
             status.HTTP_409_CONFLICT, "Vaksinasi yang sudah dilakukan tidak bisa dihapus."
@@ -122,12 +125,13 @@ def delete_vaccination(vaccination_id: uuid.UUID, db: DbSession, _: OwnerUser) -
 # ---------- workers ----------
 
 
-def worker_vaccinations(db: Session) -> list[VaccinationOut]:
+def worker_vaccinations(db: Session, farm_id: uuid.UUID) -> list[VaccinationOut]:
     """From a week ago (to catch missed ones) until tomorrow, for the phone."""
     today = farm_today()
     items = db.scalars(
         select(VaccinationSchedule)
         .where(
+            VaccinationSchedule.farm_id == farm_id,
             VaccinationSchedule.scheduled_date >= today - timedelta(days=7),
             VaccinationSchedule.scheduled_date <= today + timedelta(days=1),
         )
@@ -143,12 +147,11 @@ def _confirm_one(db: Session, raw: dict, user) -> PushResult:
     except ValidationError:
         return PushResult(id=raw_id, status="rejected", errors={"_": "Data tidak valid."})
     item = db.get(VaccinationSchedule, confirmation.schedule_id)
-    if item is None:
+    if item is None or item.farm_id != user.farm_id:
         return PushResult(
             id=raw_id, status="rejected", errors={"_": "Jadwal ini sudah dihapus pemilik."}
         )
     if item.done_at is not None:
-        # Already confirmed (this phone sent it twice, or another worker did it first).
         return PushResult(id=raw_id, status="accepted")
     if confirmation.confirmed_at > datetime.now(UTC) + timedelta(minutes=5):
         return PushResult(

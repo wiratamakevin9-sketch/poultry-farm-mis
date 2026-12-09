@@ -17,12 +17,18 @@ class Settings(BaseSettings):
     max_photo_bytes: int = 3 * 1024 * 1024
     # Photos are re-encoded to at most this many pixels on the long side.
     max_photo_side: int = 1600
-    # Eggs on a full tray; the phone uses it for "full trays x eggs + remainder".
+    # Defaults for newly created farms (each farm stores its own values in the farms table).
     eggs_per_tray: int = 30
-    # Average egg weight, used for kg estimates and FCR (CLAUDE.md).
     egg_weight_g: int = 62
-    # Warn when the feed stock lasts fewer days than this at the recent rate.
     feed_low_days: int = 7
+    # UC1 Register Account: off by default; turn on only for demos/testing.
+    registration_enabled: bool = False
+    # Gemini API (UC5, UC6, UC11 — backend only, online only). Empty disables those features.
+    gemini_api_key: str = ""
+    gemini_model: str = ""
+    gemini_timeout_seconds: int = 60
+    # Weather (UC4)
+    weather_provider: str = "open-meteo"
 
 
 settings = Settings()
