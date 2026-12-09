@@ -1,0 +1,167 @@
+{
+  "source": "Drafted from general commercial layer poultry health literature (for veterinary review before field use)",
+  "status": "DRAFT_NOT_VET_REVIEWED",
+  "reviewed_by": "",
+  "reviewed_on": "",
+  "disclaimer_id": "Ini bukan diagnosis. Hubungi dokter hewan.",
+  "draft_banner_id": "Draf: belum ditinjau dokter hewan",
+  "urgent_mortality_banner_id": "Hubungi dokter hewan sekarang",
+  "conditions": [
+    {
+      "code": "HEAT_STRESS",
+      "name_id": "Stres panas (Heat Stress)",
+      "category": "NON_DISEASE",
+      "summary_id": "Suhu kandang tinggi dapat menurunkan nafsu makan dan produksi telur. Cek ventilasi, aliran udara, dan ketersediaan air minum bersih bersama dokter hewan atau pengawas kandang.",
+      "weights": {
+        "production": { "FEED_DROP": 3.0, "HDP_DROP": 2.0 },
+        "symptoms": { "APPETITE_DOWN": 2.5, "LETHARGIC": 1.5, "RESPIRATORY": 1.0 },
+        "weather_heat_c_min": 33.0,
+        "weather_heat_weight": 4.0
+      }
+    },
+    {
+      "code": "FEED_WATER_ISSUE",
+      "name_id": "Gangguan pakan atau air minum",
+      "category": "NON_DISEASE",
+      "summary_id": "Perubahan kualitas pakan, pakan menggumpal/berjamur, atau saluran air minum tersumbat dapat menyebabkan penurunan produksi. Periksa batch pakan dan instalasi air.",
+      "weights": {
+        "production": { "FEED_DROP": 3.5, "HDP_DROP": 2.5 },
+        "symptoms": { "APPETITE_DOWN": 2.5, "DRINKING_DOWN": 3.0, "PRODUCTION_DROP": 2.0 }
+      }
+    },
+    {
+      "code": "LIGHTING_MANAGEMENT",
+      "name_id": "Gangguan pencahayaan atau jadwal lampu",
+      "category": "NON_DISEASE",
+      "summary_id": "Perubahan durasi atau intensitas lampu kandang dapat menurunkan produksi telur tanpa disertai banyak gejala sakit pada ayam.",
+      "weights": {
+        "production": { "HDP_DROP": 3.0 },
+        "symptoms": { "PRODUCTION_DROP": 2.5 }
+      }
+    },
+    {
+      "code": "POST_VACCINATION_STRESS",
+      "name_id": "Stres pasca-vaksinasi",
+      "category": "NON_DISEASE",
+      "summary_id": "Penurunan nafsu makan atau produksi ringan sementara dapat terjadi beberapa hari setelah vaksinasi. Pantau perkembangan dan konsultasikan dengan dokter hewan jika berlanjut.",
+      "weights": {
+        "production": { "HDP_DROP": 2.0, "FEED_DROP": 2.0 },
+        "symptoms": { "LETHARGIC": 2.0, "APPETITE_DOWN": 2.0 },
+        "recent_vaccination_days_max": 5,
+        "recent_vaccination_weight": 4.5
+      }
+    },
+    {
+      "code": "NEWCASTLE_DISEASE",
+      "name_id": "Dugaan Newcastle Disease (ND / Tetelo)",
+      "category": "DISEASE",
+      "summary_id": "Penyakit virus menular yang sering ditandai penurunan telur tajam, gangguan pernapasan, diare, dan kematian meningkat. Perlu pemeriksaan langsung oleh dokter hewan.",
+      "weights": {
+        "production": { "HDP_DROP": 3.0, "MORTALITY_SPIKE": 3.5, "FEED_DROP": 1.5 },
+        "symptoms": {
+          "RESPIRATORY": 3.0,
+          "ABNORMAL_DROPPINGS": 2.5,
+          "LETHARGIC": 2.0,
+          "PRODUCTION_DROP": 2.5,
+          "SUDDEN_DEATH": 3.0
+        },
+        "biosecurity_gap_days_min": 14,
+        "biosecurity_gap_weight": 1.5
+      }
+    },
+    {
+      "code": "INFECTIOUS_BRONCHITIS",
+      "name_id": "Dugaan Infectious Bronchitis (IB)",
+      "category": "DISEASE",
+      "summary_id": "Gangguan pernapasan dan penurunan produksi telur serta kualitas kerabang. Diskusikan riwayat vaksinasi dan hasil pengamatan dengan dokter hewan.",
+      "weights": {
+        "production": { "HDP_DROP": 3.5, "FEED_DROP": 1.5 },
+        "symptoms": {
+          "RESPIRATORY": 3.5,
+          "PRODUCTION_DROP": 3.0,
+          "LETHARGIC": 1.5,
+          "APPETITE_DOWN": 1.5
+        },
+        "biosecurity_gap_days_min": 14,
+        "biosecurity_gap_weight": 1.0
+      }
+    },
+    {
+      "code": "AVIAN_INFLUENZA",
+      "name_id": "Dugaan Avian Influenza (AI / Flu Burung)",
+      "category": "DISEASE",
+      "summary_id": "Kematian mendadak tinggi, jengger pucat atau kebiruan, bengkak di kepala, serta penurunan telur drastis memerlukan penanganan darurat bersama dokter hewan.",
+      "weights": {
+        "production": { "MORTALITY_SPIKE": 4.5, "HDP_DROP": 3.0, "FEED_DROP": 2.0 },
+        "symptoms": {
+          "SUDDEN_DEATH": 4.5,
+          "PALE_COMB": 3.5,
+          "SWELLING": 3.0,
+          "RESPIRATORY": 2.0,
+          "LETHARGIC": 2.0
+        },
+        "biosecurity_gap_days_min": 14,
+        "biosecurity_gap_weight": 1.5
+      }
+    },
+    {
+      "code": "INFECTIOUS_CORYZA",
+      "name_id": "Dugaan Coryza (Snot)",
+      "category": "DISEASE",
+      "summary_id": "Sering disertai bengkak pada wajah atau sekitar mata, gangguan pernapasan, dan nafsu makan menurun. Konsultasikan ke dokter hewan untuk pemeriksaan lanjut.",
+      "weights": {
+        "production": { "FEED_DROP": 2.0, "HDP_DROP": 2.0 },
+        "symptoms": {
+          "SWELLING": 4.5,
+          "RESPIRATORY": 3.0,
+          "APPETITE_DOWN": 2.0,
+          "LETHARGIC": 1.5
+        },
+        "biosecurity_gap_days_min": 14,
+        "biosecurity_gap_weight": 1.0
+      }
+    },
+    {
+      "code": "CRD",
+      "name_id": "Dugaan Chronic Respiratory Disease (CRD / Ngorok)",
+      "category": "DISEASE",
+      "summary_id": "Gangguan pernapasan kronis yang menurunkan nafsu makan dan produksi telur secara bertahap. Perlu evaluasi dokter hewan dan perbaikan sirkulasi kandang.",
+      "weights": {
+        "production": { "FEED_DROP": 2.0, "HDP_DROP": 2.0 },
+        "symptoms": {
+          "RESPIRATORY": 4.0,
+          "APPETITE_DOWN": 2.0,
+          "LETHARGIC": 1.5,
+          "SWELLING": 1.5
+        }
+      }
+    },
+    {
+      "code": "COCCIDIOSIS",
+      "name_id": "Dugaan Koksidiosis (Gangguan pencernaan)",
+      "category": "DISEASE",
+      "summary_id": "Sering ditandai kotoran tidak normal atau diare, ayam tampak lesu, jengger pucat, dan nafsu makan menurun. Tunjukkan foto kotoran kepada dokter hewan.",
+      "weights": {
+        "production": { "FEED_DROP": 2.5, "MORTALITY_SPIKE": 2.0, "HDP_DROP": 1.5 },
+        "symptoms": {
+          "ABNORMAL_DROPPINGS": 4.5,
+          "PALE_COMB": 3.0,
+          "LETHARGIC": 2.5,
+          "APPETITE_DOWN": 2.0
+        },
+        "biosecurity_gap_days_min": 14,
+        "biosecurity_gap_weight": 1.5
+      }
+    },
+    {
+      "code": "EGG_DROP_SYNDROME",
+      "name_id": "Dugaan Egg Drop Syndrome (EDS)",
+      "category": "DISEASE",
+      "summary_id": "Penurunan produksi telur yang nyata pada ayam yang tampak relatif sehat atau nafsu makan tidak banyak turun. Perlu konfirmasi dari dokter hewan.",
+      "weights": {
+        "production": { "HDP_DROP": 4.0 },
+        "symptoms": { "PRODUCTION_DROP": 4.0 }
+      }
+    }
+  ]
+}

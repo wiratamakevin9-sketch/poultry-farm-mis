@@ -126,6 +126,73 @@ export interface BiosecurityHistory {
   disinfection_status: DisinfectionStatus[]
 }
 
+export interface AlertFollowup {
+  id: string
+  action: string
+  actor_name: string
+  performed_at: string
+}
+
+export interface OwnerAlert {
+  id: string
+  house_id: string
+  house_name: string
+  flock_id: string
+  record_id: string
+  record_date: string
+  severity: 'WARNING' | 'CRITICAL'
+  status: 'NEW' | 'SEEN' | 'FORWARDED' | 'CLOSED'
+  summary: string
+  score: number
+  changes: string[]
+  metrics: {
+    hdp: number | null
+    expected_hdp: number | null
+    hdp_drop: number | null
+    feed_per_bird_g: number | null
+    expected_feed_g: number | null
+    feed_drop_pct: number | null
+    dead: number
+    deaths_7d_avg: number | null
+    temp_max_c: number | null
+  }
+  model_version: string
+  ranked_causes: Array<{
+    code: string
+    name_id: string
+    category: string
+    summary_id: string
+    relative_score: number
+    matched_signs: string[]
+  }>
+  urgent_mortality: boolean
+  heading: string
+  disclaimer: string
+  draft_notice: string
+  urgent_notice: string
+  forwarded_via: 'WHATSAPP' | 'EMAIL' | 'OTHER' | null
+  vet_advice: string
+  outcome_code: string | null
+  outcome_note: string
+  treatment_id: string | null
+  seen_at: string | null
+  forwarded_at: string | null
+  closed_at: string | null
+  created_at: string
+  followups?: AlertFollowup[]
+  retrained_model_version?: string
+}
+
+export interface ConditionsCatalog {
+  source: string
+  status: string
+  reviewed_by: string
+  reviewed_on: string
+  disclaimer: string
+  draft_notice: string
+  conditions: Array<{ code: string; name_id: string; category: string }>
+}
+
 /** A health observation as the owner sees it (UC14). */
 export interface OwnerObservation {
   id: string

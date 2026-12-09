@@ -19,7 +19,7 @@ from app.db import SessionLocal, engine
 from app.main import app
 from app.seed import seed
 
-TABLES = "alerts, anomaly_models, voice_notes, notebook_drafts, biosecurity_activities, daily_weather, feed_batches, feed_purchases, egg_sales, buyers, stock_adjustments, egg_disposals, treatments, vaccination_schedules, photos, health_observations, sync_conflicts, daily_records, flocks, chicken_houses, users, farms"
+TABLES = "alert_followups, alerts, anomaly_models, voice_notes, notebook_drafts, biosecurity_activities, daily_weather, feed_batches, feed_purchases, egg_sales, buyers, stock_adjustments, egg_disposals, treatments, vaccination_schedules, photos, health_observations, sync_conflicts, daily_records, flocks, chicken_houses, users, farms"
 
 
 @pytest.fixture(scope="session", autouse=True)

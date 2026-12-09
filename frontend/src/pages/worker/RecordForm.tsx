@@ -14,6 +14,7 @@ import {
   summarizeChangesId,
   type AnomalyModel,
 } from '../../lib/anomaly'
+import { rankProbableCauses, type RankResult } from '../../lib/diseaseRanker'
 import { addDays, farmDate } from '../../lib/farmDate'
 import { formatDate, formatNumber } from '../../lib/format'
 import { feedPerBirdGrams, hdp } from '../../lib/indicators'
@@ -100,6 +101,7 @@ export default function RecordForm() {
   const [saving, setSaving] = useState(false)
   const [done, setDone] = useState(false)
   const [savedAlert, setSavedAlert] = useState<LocalAlert | null>(null)
+  const [savedRanking, setSavedRanking] = useState<RankResult | null>(null)
   const [trays, setTrays] = useState('')
   const [remainder, setRemainder] = useState('')
   const [feedBatchId, setFeedBatchId] = useState<string>('')
@@ -168,10 +170,34 @@ export default function RecordForm() {
           Tersimpan di HP. Akan dikirim saat ada sinyal.
         </p>
         {savedAlert && (
-          <Banner tone={savedAlert.severity === 'CRITICAL' ? 'error' : 'warning'}>
-            <strong>Peringatan produksi ({savedAlert.severity === 'CRITICAL' ? 'Tinggi' : 'Perlu cek'}):</strong>{' '}
-            {savedAlert.summary}
-          </Banner>
+          <div className="stack-sm" style={{ width: '100%', textAlign: 'left' }}>
+            <Banner tone={savedAlert.severity === 'CRITICAL' ? 'error' : 'warning'}>
+              <strong>Peringatan produksi ({savedAlert.severity === 'CRITICAL' ? 'Tinggi' : 'Perlu cek'}):</strong>{' '}
+              {savedAlert.summary}
+            </Banner>
+            {savedRanking?.urgent_notice && (
+              <Banner tone="error">{savedRanking.urgent_notice}</Banner>
+            )}
+            {savedRanking?.draft_notice && (
+              <Banner tone="warning">{savedRanking.draft_notice}</Banner>
+            )}
+            {savedRanking && savedRanking.causes.length > 0 && (
+              <Card stack>
+                <strong>{savedRanking.heading}</strong>
+                {savedRanking.causes.slice(0, 3).map((c, idx) => (
+                  <div key={c.code}>
+                    {idx + 1}. <strong>{c.name_id}</strong> ({c.relative_score}%)
+                    <div className="muted" style={{ fontSize: 'var(--text-sm)' }}>
+                      Tanda cocok: {c.matched_signs.join(', ')}
+                    </div>
+                  </div>
+                ))}
+                <div className="muted" style={{ fontWeight: 700 }}>
+                  {savedRanking.disclaimer}
+                </div>
+              </Card>
+            )}
+          </div>
         )}
         <Button size="lg" fullWidth onClick={() => navigate(backUrl, { state: { saved: house.name } })}>
           Kembali ke Beranda
@@ -310,9 +336,23 @@ export default function RecordForm() {
         }
         await db.alerts.put(localAlert)
         setSavedAlert(localAlert)
+        // UC9: Rank probable causes offline using local symptoms + alert changes + weather.
+        const recentObs = await db.observations
+          .filter((o) => o.house_id === house.id && o.observed_at >= `${sinceDate}T00:00:00`)
+          .toArray()
+        const symCodes = Array.from(new Set(recentObs.flatMap((o) => o.symptoms)))
+        setSavedRanking(
+          rankProbableCauses({
+            changes: anomaly.changes,
+            symptoms: symCodes,
+            dead: values.dead,
+            temp_max_c: dayWeather?.temp_max_c ?? null,
+          }),
+        )
       } else {
         await db.alerts.delete(savedRec.id)
         setSavedAlert(null)
+        setSavedRanking(null)
       }
 
       if (prefill?.source === 'NOTEBOOK') {

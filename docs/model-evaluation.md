@@ -38,3 +38,12 @@ Run the reproducible evaluation command:
 cd backend
 uv run python -m ml.train_anomaly --csv path/to/real_labelled.csv --out-doc ../docs/model-evaluation.md
 ```
+
+## 3. UC9 Probable-Cause Ranking Evaluation
+
+> **Data provenance notice:** Computed on **12 SYNTHETIC cases** — **synthetic, not evidence for the PRD targets**. Also note `backend/ml/conditions.json` is currently `DRAFT_NOT_VET_REVIEWED` (`reviewed_by` is empty) and requires veterinarian sign-off before field use.
+
+| Metric | Value **(synthetic, not evidence for the PRD targets)** | PRD Target (on real vet-labelled cases) |
+| --- | ---: | ---: |
+| Top-1 accuracy | 91.7% | (informational) |
+| **Top-3 accuracy** | **100.0%** | >= 75% |

@@ -19,6 +19,7 @@ import RegisterPage from './pages/RegisterPage'
 import FarmSettingsPage from './pages/owner/FarmSettingsPage'
 import HousesPage from './pages/owner/HousesPage'
 import MorePage from './pages/owner/MorePage'
+import OwnerAlertDetail from './pages/owner/OwnerAlertDetail'
 import OwnerBiosecurityPage from './pages/owner/OwnerBiosecurityPage'
 import OwnerConflictsPage from './pages/owner/OwnerConflictsPage'
 import OwnerHealthDetail from './pages/owner/OwnerHealthDetail'
@@ -103,6 +104,7 @@ function OwnerApp({ user }: { user: SessionUser }) {
         <Route path="/pemilik/catatan" element={<RecordsPage />} />
         <Route path="/pemilik/konflik" element={<OwnerConflictsPage />} />
         <Route path="/pemilik/kesehatan" element={<OwnerHealthPage />} />
+        <Route path="/pemilik/kesehatan/peringatan/:id" element={<OwnerAlertDetail />} />
         <Route path="/pemilik/kesehatan/:id" element={<OwnerHealthDetail />} />
         <Route path="/pemilik/jadwal" element={<SchedulePage />} />
         <Route path="/pemilik/biosekuriti" element={<OwnerBiosecurityPage />} />

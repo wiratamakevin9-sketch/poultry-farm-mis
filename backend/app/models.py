@@ -624,3 +624,28 @@ class Alert(TimestampMixin, Base):
     changes_json: Mapped[list] = mapped_column(JSON, default=list)
     metrics_json: Mapped[dict] = mapped_column(JSON, default=dict)
     model_version: Mapped[str] = mapped_column(String(80), default="fallback-rules-v1")
+    ranked_causes_json: Mapped[list] = mapped_column(JSON, default=list)
+    urgent_mortality: Mapped[bool] = mapped_column(default=False)
+    forwarded_via: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    vet_advice: Mapped[str] = mapped_column(Text, default="", server_default="")
+    outcome_code: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    outcome_note: Mapped[str] = mapped_column(Text, default="", server_default="")
+    treatment_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("treatments.id"), nullable=True)
+    seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    forwarded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class AlertFollowup(Base):
+    """UC10: Follow-up action taken on a health alert (what, who, when)."""
+
+    __tablename__ = "alert_followups"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    alert_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("alerts.id", ondelete="CASCADE"), index=True)
+    farm_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("farms.id"), index=True)
+    action: Mapped[str] = mapped_column(Text)
+    actor_name: Mapped[str] = mapped_column(String(100))
+    performed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

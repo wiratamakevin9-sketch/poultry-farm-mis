@@ -92,9 +92,11 @@ test('saving a big HDP drop offline triggers an alert without network and dedupl
   await page.getByRole('textbox', { name: /^Ayam afkir/ }).fill('0')
   await page.getByRole('button', { name: 'Simpan' }).click()
 
-  // 3. Alert appears immediately OFFLINE on success screen AND on Kandang 4 card
+  // 3. Alert & UC9 probable causes appear immediately OFFLINE on success screen AND on Kandang 4 card
   await expect(page.getByText(/Peringatan produksi/i)).toBeVisible()
-  await expect(page.getByText(/HDP.*turun/i)).toBeVisible()
+  await expect(page.getByText(/HDP.*turun/i).first()).toBeVisible()
+  await expect(page.getByText('Ini bukan diagnosis. Hubungi dokter hewan.')).toBeVisible()
+  await expect(page.getByText('Draf: belum ditinjau dokter hewan')).toBeVisible()
   await page.getByRole('button', { name: 'Kembali ke Beranda' }).click()
   await expect(page.getByRole('button', { name: /Kandang 4/ })).toContainText(/Peringatan:/i)
 
@@ -104,7 +106,7 @@ test('saving a big HDP drop offline triggers an alert without network and dedupl
   await expect(page.getByText('Semua data terkirim')).toBeVisible({ timeout: 15_000 })
 
   const alertsRes = await request.get(`${API_URL}/api/alerts`, { headers: ownerHeaders })
-  const alerts: Array<{ house_name: string; record_date: string; severity: string; changes: string[] }> =
+  const alerts: Array<{ id: string; house_name: string; record_date: string; severity: string; changes: string[] }> =
     await alertsRes.json()
   const k4Yesterday = alerts.filter(
     (a) => a.house_name === 'Kandang 4' && a.record_date === farmDay(-1),
@@ -112,4 +114,12 @@ test('saving a big HDP drop offline triggers an alert without network and dedupl
   expect(k4Yesterday).toHaveLength(1)
   expect(k4Yesterday[0].severity).toBe('CRITICAL')
   expect(k4Yesterday[0].changes).toContain('HDP_DROP')
+
+  // 5. Close the alert via UC10 outcome -> triggers UC7 retrain and keeps inbox clean for later specs
+  const closeRes = await request.post(`${API_URL}/api/alerts/${k4Yesterday[0].id}/outcome`, {
+    headers: ownerHeaders,
+    data: { outcome_code: 'FALSE_ALARM', outcome_note: 'Test selesai', close_alert: true },
+  })
+  expect(closeRes.status()).toBe(200)
+  expect((await closeRes.json()).retrained_model_version).toMatch(/^farm-rz-/)
 })

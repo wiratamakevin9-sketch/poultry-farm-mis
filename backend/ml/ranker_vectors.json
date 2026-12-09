@@ -1,0 +1,70 @@
+{
+  "description": "Shared UC9 probable-cause ranking test vectors — Python and TypeScript rankers MUST produce identical results.",
+  "cases": [
+    {
+      "name": "heat_stress_hot_day_feed_drop",
+      "input": {
+        "changes": ["FEED_DROP", "HDP_DROP"],
+        "symptoms": ["APPETITE_DOWN"],
+        "dead": 1,
+        "temp_max_c": 35.2,
+        "days_since_disinfection": 3,
+        "days_since_vaccination": 30
+      },
+      "expected_top1": "HEAT_STRESS",
+      "expected_urgent": false
+    },
+    {
+      "name": "avian_influenza_sudden_death_pale_comb_swelling",
+      "input": {
+        "changes": ["MORTALITY_SPIKE", "HDP_DROP"],
+        "symptoms": ["SUDDEN_DEATH", "PALE_COMB", "SWELLING"],
+        "dead": 25,
+        "temp_max_c": 30.5,
+        "days_since_disinfection": 20,
+        "days_since_vaccination": 40
+      },
+      "expected_top1": "AVIAN_INFLUENZA",
+      "expected_urgent": true
+    },
+    {
+      "name": "coryza_swelling_respiratory",
+      "input": {
+        "changes": ["FEED_DROP"],
+        "symptoms": ["SWELLING", "RESPIRATORY", "APPETITE_DOWN"],
+        "dead": 2,
+        "temp_max_c": 30.0,
+        "days_since_disinfection": 5,
+        "days_since_vaccination": 30
+      },
+      "expected_top1": "INFECTIOUS_CORYZA",
+      "expected_urgent": false
+    },
+    {
+      "name": "coccidiosis_droppings_pale_comb",
+      "input": {
+        "changes": ["FEED_DROP"],
+        "symptoms": ["ABNORMAL_DROPPINGS", "PALE_COMB", "LETHARGIC"],
+        "dead": 3,
+        "temp_max_c": 30.0,
+        "days_since_disinfection": 21,
+        "days_since_vaccination": 30
+      },
+      "expected_top1": "COCCIDIOSIS",
+      "expected_urgent": false
+    },
+    {
+      "name": "post_vaccination_stress_recent_vax",
+      "input": {
+        "changes": ["HDP_DROP", "FEED_DROP"],
+        "symptoms": ["LETHARGIC", "APPETITE_DOWN"],
+        "dead": 1,
+        "temp_max_c": 30.0,
+        "days_since_disinfection": 2,
+        "days_since_vaccination": 2
+      },
+      "expected_top1": "POST_VACCINATION_STRESS",
+      "expected_urgent": false
+    }
+  ]
+}

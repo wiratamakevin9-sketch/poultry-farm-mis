@@ -172,3 +172,15 @@ Verified attached image (`System functionality: 14 use cases`, BIT304 Interim Pr
   - Backend (`uv run pytest`): **179 passed, 0 failed, 0 skipped** (82.24s)
   - Frontend (`npm test`): **93 passed, 0 failed, 0 skipped** (11.22s)
   - E2E (`npm run test:e2e`): **14 passed, 0 failed, 0 skipped** (42.2s)
+
+
+### 2026-12-10 01:55 — Phase 6: Probable-cause ranking (UC9) & Health alerts & follow-up (UC10) — DONE
+- Created `backend/ml/conditions.json` (11 disease + non-disease causes: heat stress, feed/water, lighting, post-vaccination stress, ND, IB, AI, Coryza, CRD, Coccidiosis, EDS) with `status: "DRAFT_NOT_VET_REVIEWED"`, `reviewed_by: ""`, `reviewed_on: ""`, and zero treatment/dosage wording (enforced by automated regex test in `test_disease_ranker_and_alerts.py`).
+- Implemented identical offline rankers in Python (`backend/app/disease_ranker.py`) and TypeScript (`frontend/src/lib/diseaseRanker.ts`) verified against shared vectors (`backend/ml/ranker_vectors.json`). Appended synthetic top-3 benchmark section (clearly labelled `"synthetic, not evidence for the PRD targets"`) to `docs/model-evaluation.md` via `backend/ml/eval_ranker.py`.
+- Extended `alerts` and created `alert_followups` via reversible Alembic migration `20261210_06_extend_alerts_and_followups.py` (`f6a7b8c9d006`), verified full upgrade/downgrade cycle.
+- Added UC10 endpoints (`GET /api/conditions`, `GET /api/alerts/{id}`, `PATCH /api/alerts/{id}`, `POST /api/alerts/{id}/followups`, `POST /api/alerts/{id}/outcome` which stores vet-confirmed labels and triggers UC7 `retrain_farm_model`, `GET /api/alerts/{id}/pdf` with alert metrics, ranked causes, `"Ini bukan diagnosis. Hubungi dokter hewan."`, `"Draf: belum ditinjau dokter hewan"`, and `"Hubungi dokter hewan sekarang"` on high mortality).
+- Built unified UC10 owner inbox (`OwnerHealthPage.tsx`), full alert detail & follow-up/outcome workflow (`OwnerAlertDetail.tsx`), and offline UC9 display on `RecordForm.tsx` confirmation screen.
+- Tests:
+  - Backend (`uv run pytest`): **182 passed, 0 failed, 0 skipped** (79.84s)
+  - Frontend (`npm test`): **98 passed, 0 failed, 0 skipped** (10.88s)
+  - E2E (`npm run test:e2e`): **14 passed, 0 failed, 0 skipped** (42.3s)
