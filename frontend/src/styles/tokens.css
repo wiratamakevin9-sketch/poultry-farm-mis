@@ -1,105 +1,192 @@
-/* Design system tokens (PRD section 7). Light theme, high contrast, outdoor-readable. */
+/* Redesign V2 Design System Tokens — Light Glassmorphism, Green Brand, WCAG 2.2 AA */
 
 :root {
-  /* Brand & semantic colours (WCAG 2.2 AA >= 4.5:1) */
-  --color-primary: #15803d;
-  --color-primary-hover: #166534;
-  --color-primary-dark: #14532d;
-  --color-primary-soft: #dcfce7;
-  --color-on-primary: #ffffff;
+  /* Brand green palette (only brand colour) */
+  --green-900: #14532d;
+  --green-800: #166534;
+  --green-700: #15803d;
+  --green-600: #16a34a;
+  --green-200: #bbf7d0;
+  --green-100: #dcfce7;
+  --green-50: #f0fdf4;
 
-  --color-bg: #f6f7f4;
-  --color-surface: #ffffff;
-  --color-surface-subtle: #eff2ed;
-  --color-border: #cdd7c8;
-  --color-border-strong: #94a3b8;
+  /* Canvas & ink (all >= 4.5:1 against real blended glass surfaces) */
+  --bg-canvas: #f4faf6;
+  --ink: #0f1f14;
+  --ink-muted: #3f5446;
+  --ink-on-primary: #ffffff;
 
-  --color-text: #111827;
-  --color-text-muted: #4b5563;
-  --color-heading: #14532d;
+  /* Semantic colours */
+  --warn-ink: #b45309;
+  --warn-bg: #fffbeb;
+  --warn-border: #f59e0b;
 
-  --color-success: #166534;
-  --color-success-bg: #f0fdf4;
-  --color-success-border: #86efac;
+  --danger-ink: #b91c1c;
+  --danger-bg: #fef2f2;
+  --danger-border: #fca5a5;
+  --danger-hover: #991b1b;
 
-  --color-warning: #92400e;
-  --color-warning-bg: #fffbeb;
-  --color-warning-border: #f59e0b;
+  --info-ink: #1d4ed8;
+  --info-bg: #eff6ff;
+  --info-border: #93c5fd;
 
-  --color-danger: #b91c1c;
-  --color-danger-bg: #fef2f2;
-  --color-danger-border: #fca5a5;
+  --focus-ring: #b45309;
 
-  --color-info: #1e40af;
-  --color-info-bg: #eff6ff;
-  --color-info-border: #93c5fd;
+  /* Glassmorphism surfaces & depth */
+  --glass-bg: rgba(255, 255, 255, 0.64);
+  --glass-bg-strong: rgba(255, 255, 255, 0.82);
+  --glass-solid: rgba(255, 255, 255, 0.90);
+  --glass-surface-subtle: rgba(240, 253, 244, 0.78);
+  --glass-border: rgba(255, 255, 255, 0.75);
+  --border-subtle: rgba(20, 83, 45, 0.13);
+  --border-strong: rgba(20, 83, 45, 0.28);
 
-  --color-focus: #b45309;
+  --glass-blur: 20px;
+  --glass-sat: 140%;
+  --shadow-glass: 0 8px 32px rgba(20, 83, 45, 0.10);
+  --shadow-card: 0 4px 20px rgba(20, 83, 45, 0.06);
+  --shadow-sheet: 0 16px 48px rgba(15, 31, 20, 0.20);
 
-  /* Spacing scale */
+  /* Ambient static gradient blobs (no animation) */
+  --blob-1: rgba(22, 163, 74, 0.13);
+  --blob-2: rgba(21, 128, 61, 0.10);
+  --blob-3: rgba(187, 247, 208, 0.34);
+
+  /* Spacing scale (4 / 8 / 12 / 16 / 24 / 32 / 48 / 64) */
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
   --space-4: 16px;
-  --space-5: 20px;
   --space-6: 24px;
   --space-8: 32px;
+  --space-12: 48px;
+  --space-16: 64px;
 
-  /* Radii & elevation */
-  --radius-sm: 10px;
-  --radius-control: 12px;
-  --radius-card: 16px;
+  /* Radii */
+  --radius-sm: 12px;
+  --radius-control: 16px;
+  --radius-card: 24px;
+  --radius-shell: 28px;
   --radius-pill: 999px;
-  --shadow-card: 0 2px 10px rgba(17, 24, 39, 0.06);
-  --shadow-sheet: 0 -4px 24px rgba(17, 24, 39, 0.16);
 
-  /* Typography (bundled Plus Jakarta Sans, no CDN) */
+  /* Motion (calm 150-200ms) */
+  --ease-calm: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 150ms;
+  --dur-med: 200ms;
+
+  /* Typography (bundled Plus Jakarta Sans Variable, offline-ready, no CDN) */
   --font-family: 'Plus Jakarta Sans Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-size-base: 18px;
-  --font-size-sm: 16px;
+  --font-size-sm: 15px;
+  --font-size-xs: 13px;
+  --font-size-eyebrow: 12px;
   --font-size-lg: 20px;
-  --font-size-h1: 26px;
-  --font-size-h2: 21px;
+  --font-size-h1: clamp(28px, 2.8vw, 42px);
+  --font-size-h2: clamp(21px, 1.5vw, 25px);
   --font-size-h3: 19px;
   --font-size-num: 28px;
   --line-height: 1.55;
 
-  /* Touch targets (wet/dirty hands outdoors) */
-  --tap-min: 48px;
-  --tap-primary: 56px;
+  /* Interactive targets (desktop fine pointer >= 42px, phone/touch >= 48px) */
+  --tap-min: 44px;
+  --tap-primary: 52px;
   --target-gap: 12px;
 
-  /* Layout metrics */
-  --topbar-height: 64px;
-  --bottomnav-height: 72px;
-  --sidenav-width: 248px;
+  /* AppShell geometry */
+  --shell-inset: 16px;
+  --sidebar-width: 268px;
+  --sidebar-compact: 84px;
+  --topbar-height: 72px;
+  --bottomnav-height: 76px;
+  --content-max: 1680px;
 
-  /* Backwards-compatible aliases */
-  --color-background: var(--color-bg);
-  --color-foreground: var(--color-heading);
-  --color-card: var(--color-surface);
-  --color-muted: var(--color-surface-subtle);
-  --color-muted-foreground: var(--color-text-muted);
-  --color-accent: var(--color-focus);
+  /* Semantic compatibility aliases used across components */
+  --color-primary: var(--green-700);
+  --color-primary-hover: var(--green-800);
+  --color-primary-dark: var(--green-900);
+  --color-primary-soft: var(--green-100);
+  --color-on-primary: var(--ink-on-primary);
+  --color-bg: var(--bg-canvas);
+  --color-surface: var(--glass-solid);
+  --color-surface-subtle: var(--glass-surface-subtle);
+  --color-border: var(--border-subtle);
+  --color-border-strong: var(--border-strong);
+  --color-text: var(--ink);
+  --color-text-muted: var(--ink-muted);
+  --color-heading: var(--green-900);
+  --color-success: var(--green-800);
+  --color-success-bg: var(--green-50);
+  --color-success-border: var(--green-200);
+  --color-warning: var(--warn-ink);
+  --color-warning-bg: var(--warn-bg);
+  --color-warning-border: var(--warn-border);
+  --color-danger: var(--danger-ink);
+  --color-danger-bg: var(--danger-bg);
+  --color-danger-border: var(--danger-border);
+  --color-info: var(--info-ink);
+  --color-info-bg: var(--info-bg);
+  --color-info-border: var(--info-border);
+  --color-focus: var(--focus-ring);
+  --text-sm: var(--font-size-sm);
+  --text-lg: var(--font-size-lg);
   --radius: var(--radius-card);
   --tap: var(--tap-min);
 }
 
-/* Text size user preference (PRD §7.2) */
+/* Phones & coarse touch pointers: stronger opacity, lighter blur, 48px/56px touch targets */
+@media (max-width: 767px), (pointer: coarse) {
+  :root {
+    --tap-min: 48px;
+    --tap-primary: 56px;
+  }
+}
+
+@media (max-width: 767px) {
+  :root {
+    --glass-bg: rgba(255, 255, 255, 0.90);
+    --glass-bg-strong: rgba(255, 255, 255, 0.94);
+    --glass-solid: rgba(255, 255, 255, 0.96);
+    --glass-blur: 10px;
+    --shell-inset: 12px;
+  }
+}
+
+/* Opaque fallbacks when backdrop-filter is unsupported or user prefers reduced transparency */
+@supports not (backdrop-filter: blur(1px)) {
+  :root {
+    --glass-bg: #ffffff;
+    --glass-bg-strong: #ffffff;
+    --glass-solid: #ffffff;
+    --glass-blur: 0px;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --glass-bg: #ffffff;
+    --glass-bg-strong: #ffffff;
+    --glass-solid: #ffffff;
+    --glass-blur: 0px;
+  }
+}
+
+/* Text size user preference (Normal / Besar / Sangat besar) */
 html[data-text-size='large'] {
   --font-size-base: 20px;
-  --font-size-sm: 18px;
+  --font-size-sm: 17px;
+  --font-size-xs: 14px;
   --font-size-lg: 22px;
-  --font-size-h1: 28px;
-  --font-size-h2: 23px;
+  --font-size-h1: clamp(30px, 3vw, 44px);
+  --font-size-h2: clamp(23px, 1.7vw, 27px);
   --font-size-num: 30px;
 }
 
 html[data-text-size='xlarge'] {
   --font-size-base: 22px;
-  --font-size-sm: 19px;
+  --font-size-sm: 18px;
+  --font-size-xs: 15px;
   --font-size-lg: 24px;
-  --font-size-h1: 30px;
-  --font-size-h2: 25px;
+  --font-size-h1: clamp(32px, 3.2vw, 46px);
+  --font-size-h2: clamp(25px, 1.9vw, 29px);
   --font-size-num: 32px;
 }

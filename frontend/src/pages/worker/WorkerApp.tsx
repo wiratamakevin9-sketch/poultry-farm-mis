@@ -1,4 +1,4 @@
-import { ClipboardEdit, HeartPulse, Home, ShieldCheck } from 'lucide-react'
+import { BookOpen, ClipboardEdit, HeartPulse, Home, Mic, ShieldCheck } from 'lucide-react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useMemo } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
@@ -42,11 +42,22 @@ function WorkerShell() {
     { to: '/biosekuriti', label: 'Biosekuriti', icon: <ShieldCheck size={24} aria-hidden /> },
   ]
 
+  // Desktop side items (>=1024px) + Tablet drawer items (768-1023px)
+  const sideItems: NavItem[] = [
+    { to: '/', label: 'Beranda', icon: <Home size={20} aria-hidden />, end: true },
+    { to: catatPath, label: 'Catat harian', icon: <ClipboardEdit size={20} aria-hidden /> },
+    { to: '/kesehatan', label: 'Lapor ayam', icon: <HeartPulse size={20} aria-hidden /> },
+    { to: '/biosekuriti', label: 'Biosekuriti', icon: <ShieldCheck size={20} aria-hidden /> },
+    { to: '/buku', label: 'Foto buku', icon: <BookOpen size={20} aria-hidden /> },
+    { to: '/suara', label: 'Catatan suara', icon: <Mic size={20} aria-hidden /> },
+  ]
+
   return (
     <Layout
       user={user}
       farmName={user.farm_name || 'Peternakan Beneng Bahagia'}
       bottomItems={bottomItems}
+      sideItems={sideItems}
       status={<SyncStatus />}
       logoutWarning={warning}
     >
