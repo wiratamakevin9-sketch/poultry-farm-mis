@@ -1,9 +1,23 @@
-import { Package, ShoppingBag, Trash2 } from 'lucide-react'
+import { Package, ShoppingBag, Trash2, Users } from 'lucide-react'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { api } from '../../api/client'
 import type { Buyer, EggStock, Sale } from '../../api/types'
 import NumberField from '../../components/NumberField'
-import { Banner, Button, Card, ConfirmSheet, LinkButton, Select } from '../../components/ui'
+import {
+  Badge,
+  Banner,
+  Button,
+  Card,
+  ConfirmSheet,
+  DataTable,
+  FilterBar,
+  GlassCard,
+  LinkButton,
+  PageHeader,
+  Select,
+  StatCard,
+  StickyPanel,
+} from '../../components/ui'
 import { addDays, farmDate } from '../../lib/farmDate'
 import { formatDate, formatNumber, formatRupiah } from '../../lib/format'
 import { EGG_GRADES } from '../../lib/labels'
@@ -19,6 +33,8 @@ export default function SalesPage() {
   const [stock, setStock] = useState<EggStock | null>(null)
   const [message, setMessage] = useState<{ kind: 'success' | 'error'; text: string } | null>(null)
   const [pendingDelete, setPendingDelete] = useState<Sale | null>(null)
+  const [search, setSearch] = useState('')
+  const [gradeFilter, setGradeFilter] = useState('ALL')
   const [form, setForm] = useState({
     sale_date: today,
     buyer_id: '',
@@ -106,164 +122,67 @@ export default function SalesPage() {
   const monthTotal = (sales ?? []).reduce((sum, s) => sum + Number(s.total), 0)
   const monthKg = (sales ?? []).reduce((sum, s) => sum + Number(s.weight_kg), 0)
 
-  return (
-    <div className="stack">
-      <div className="subtabs" role="navigation" aria-label="Stok dan Penjualan">
-        <LinkButton to="/pemilik/stok" variant="secondary" icon={<Package size={20} aria-hidden />}>
-          Stok
-        </LinkButton>
-        <LinkButton
-          to="/pemilik/penjualan"
-          variant="primary"
-          icon={<ShoppingBag size={20} aria-hidden />}
-        >
-          Penjualan
-        </LinkButton>
-      </div>
+  const filteredSales = (sales ?? []).filter((s) => {
+    if (gradeFilter !== 'ALL' && s.grade !== gradeFilter) return false
+    if (search.trim()) {
+      const q = search.toLowerCase()
+      return (
+        s.buyer_name.toLowerCase().includes(q) ||
+        s.notes.toLowerCase().includes(q) ||
+        EGG_GRADES[s.grade].toLowerCase().includes(q)
+      )
+    }
+    return true
+  })
 
-      <h1>Penjualan telur</h1>
-      {message && (
-        <Banner tone={message.kind === 'success' ? 'success' : 'error'}>{message.text}</Banner>
-      )}
+  const selectedBuyerName = buyers.find((b) => b.id === form.buyer_id)?.name
 
-      <Card>
-        <form className="stack" onSubmit={submitSale}>
-          <h2>Catat penjualan</h2>
-          <label>
-            Tanggal
-            <input
-              type="date"
-              value={form.sale_date}
-              max={today}
-              required
-              onChange={(e) => setForm({ ...form, sale_date: e.target.value })}
-            />
-          </label>
-          <Select
-            id="sale-buyer"
-            label="Pembeli"
-            value={form.buyer_id}
-            required
-            onChange={(e) => setForm({ ...form, buyer_id: e.target.value })}
-          >
-            <option value="">Pilih pembeli…</option>
-            {buyers
-              .filter((b) => b.is_active)
-              .map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name}
-                </option>
-              ))}
-          </Select>
-          <Select
-            id="sale-grade"
-            label="Jenis telur"
-            value={form.grade}
-            onChange={(e) => setForm({ ...form, grade: e.target.value as SaleGrade })}
-          >
-            {SELLABLE.map((grade) => (
-              <option key={grade} value={grade}>
-                {EGG_GRADES[grade]} (stok {formatNumber(available(grade))} butir)
-              </option>
-            ))}
-          </Select>
-          <p className="muted" style={{ margin: 0 }}>
-            Telur dari kandang dalam masa henti obat tidak bisa dijual.
-          </p>
-          <div className="grid-2">
-            <NumberField
-              id="sale-kg"
-              label="Berat"
-              unit="kg"
-              decimal
-              value={form.weight_kg}
-              onChange={(v) => setForm({ ...form, weight_kg: v })}
-            />
-            <NumberField
-              id="sale-price"
-              label="Harga per kg"
-              unit="Rp"
-              decimal
-              value={form.price_per_kg}
-              onChange={(v) => setForm({ ...form, price_per_kg: v })}
-            />
+  const stickySummary = (
+    <>
+      <GlassCard stack aria-label="Ringkasan penjualan aktif">
+        <span className="eyebrow">01 · RINGKASAN TRANSAKSI</span>
+        <h2>Keranjang penjualan</h2>
+        <div className="stack-sm">
+          <div className="row-between">
+            <span className="muted">Pembeli</span>
+            <strong>{selectedBuyerName ?? 'Belum dipilih'}</strong>
           </div>
-          <NumberField
-            id="sale-qty"
-            label="Jumlah butir"
-            optional
-            value={form.quantity}
-            onChange={(v) => setForm({ ...form, quantity: v })}
-            error={
-              tooMany
-                ? `Stok ${EGG_GRADES[form.grade].toLowerCase()} hanya ${formatNumber(available(form.grade))} butir.`
-                : undefined
-            }
-          />
-          {form.quantity.trim() === '' && estimate !== null && (
-            <p className="muted" style={{ margin: 0 }}>
-              Perkiraan {formatNumber(estimate)} butir ({eggWeight} g per butir).
-            </p>
-          )}
-          <label>
-            <span>
-              Catatan <span className="muted">– opsional</span>
-            </span>
-            <input
-              value={form.notes}
-              maxLength={500}
-              onChange={(e) => setForm({ ...form, notes: e.target.value })}
-            />
-          </label>
-          <div className="preview" style={{ gridTemplateColumns: '1fr' }}>
-            <div>
-              <span className="muted">Total</span>
-              <strong data-testid="sale-total">{total !== null ? formatRupiah(total) : '–'}</strong>
-            </div>
+          <div className="row-between">
+            <span className="muted">Jenis telur</span>
+            <Badge tone="ok">{EGG_GRADES[form.grade]}</Badge>
           </div>
-          <Button type="submit" size="lg" fullWidth disabled={!valid}>
-            Simpan penjualan
-          </Button>
-        </form>
-      </Card>
+          <div className="row-between">
+            <span className="muted">Berat</span>
+            <strong className="tabular">{kg != null ? `${formatNumber(kg, 1)} kg` : '–'}</strong>
+          </div>
+          <div className="row-between">
+            <span className="muted">Jumlah butir</span>
+            <strong className="tabular">
+              {quantity != null ? `${formatNumber(quantity)} butir` : '–'}
+            </strong>
+          </div>
+        </div>
+        <div className="preview" style={{ gridTemplateColumns: '1fr' }}>
+          <div>
+            <span className="muted">Total</span>
+            <strong data-testid="sale-total">{total !== null ? formatRupiah(total) : '–'}</strong>
+          </div>
+        </div>
+      </GlassCard>
 
-      <Card>
-        <h2>30 hari terakhir</h2>
-        <p className="muted" style={{ marginTop: 0 }}>
-          {formatNumber(monthKg, 1)} kg · <strong>{formatRupiah(monthTotal)}</strong>
-        </p>
-        {sales?.length === 0 && <p className="muted">Belum ada penjualan.</p>}
-        <ul className="item-list">
-          {sales?.map((s) => (
-            <li key={s.id} className="stack stack--tight">
-              <div className="row row--between">
-                <strong>
-                  {formatDate(s.sale_date)} · {s.buyer_name}
-                </strong>
-                <strong>{formatRupiah(Number(s.total))}</strong>
-              </div>
-              <span className="muted">
-                {EGG_GRADES[s.grade]} · {formatNumber(Number(s.weight_kg), 1)} kg ·{' '}
-                {s.quantity_estimated ? '±' : ''}
-                {formatNumber(s.quantity)} butir · {formatRupiah(Number(s.price_per_kg))}/kg
-                {s.notes && ` · ${s.notes}`}
-              </span>
-              <Button
-                variant="danger"
-                icon={<Trash2 size={18} aria-hidden />}
-                style={{ alignSelf: 'flex-start' }}
-                onClick={() => setPendingDelete(s)}
-              >
-                Hapus
-              </Button>
-            </li>
-          ))}
-        </ul>
-      </Card>
+      <StatCard
+        eyebrow="02 · 30 HARI TERAKHIR"
+        label="Total pendapatan 30 hari"
+        value={formatRupiah(monthTotal)}
+        meta={<span className="muted">{formatNumber(monthKg, 1)} kg terjual</span>}
+      />
 
-      <Card>
+      <Card stack>
         <form className="stack" onSubmit={addBuyer}>
-          <h2>Pembeli</h2>
+          <div className="row">
+            <Users size={20} aria-hidden />
+            <h2>Pembeli</h2>
+          </div>
           {buyers.length > 0 && (
             <ul className="item-list">
               {buyers.map((b) => (
@@ -318,6 +237,253 @@ export default function SalesPage() {
           </Button>
         </form>
       </Card>
+    </>
+  )
+
+  return (
+    <div className="stack">
+      <PageHeader
+        eyebrow="02 · KASIR & PENJUALAN"
+        title="Penjualan telur"
+        subtitle="Catat penjualan per pembeli dalam kg. Telur pada masa henti obat otomatis tidak ditawarkan."
+        actions={
+          <div className="subtabs" role="navigation" aria-label="Stok dan Penjualan">
+            <LinkButton to="/pemilik/stok" variant="ghost" icon={<Package size={18} aria-hidden />}>
+              Stok
+            </LinkButton>
+            <LinkButton
+              to="/pemilik/penjualan"
+              variant="primary"
+              icon={<ShoppingBag size={18} aria-hidden />}
+            >
+              Penjualan
+            </LinkButton>
+          </div>
+        }
+      />
+
+      {message && (
+        <Banner tone={message.kind === 'success' ? 'success' : 'error'}>{message.text}</Banner>
+      )}
+
+      <StickyPanel aside={stickySummary}>
+        {/* Quick egg stock selector tiles (Reference A catalog feel) */}
+        <div className="kpi-grid">
+          {SELLABLE.map((grade) => {
+            const active = form.grade === grade
+            const qty = available(grade)
+            return (
+              <button
+                key={grade}
+                type="button"
+                className={`house-button ${active ? 'house-button--selected' : ''}`}
+                style={{ marginBottom: 0, flexDirection: 'column', alignItems: 'flex-start' }}
+                onClick={() => setForm({ ...form, grade })}
+              >
+                <div className="row-between" style={{ width: '100%' }}>
+                  <strong>{EGG_GRADES[grade]}</strong>
+                  <Badge tone={active ? 'ok' : 'neutral'}>{active ? 'Dipilih' : 'Pilih'}</Badge>
+                </div>
+                <div className="tabular" style={{ fontSize: 22, fontWeight: 800 }}>
+                  {formatNumber(qty)} butir
+                </div>
+              </button>
+            )
+          })}
+        </div>
+
+        <Card>
+          <form className="stack" onSubmit={submitSale}>
+            <h2>Catat penjualan</h2>
+            <div className="form-grid">
+              <label>
+                Tanggal
+                <input
+                  type="date"
+                  value={form.sale_date}
+                  max={today}
+                  required
+                  onChange={(e) => setForm({ ...form, sale_date: e.target.value })}
+                />
+              </label>
+              <Select
+                id="sale-buyer"
+                label="Pembeli"
+                value={form.buyer_id}
+                required
+                onChange={(e) => setForm({ ...form, buyer_id: e.target.value })}
+              >
+                <option value="">Pilih pembeli…</option>
+                {buyers
+                  .filter((b) => b.is_active)
+                  .map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.name}
+                    </option>
+                  ))}
+              </Select>
+            </div>
+            <Select
+              id="sale-grade"
+              label="Jenis telur"
+              value={form.grade}
+              onChange={(e) => setForm({ ...form, grade: e.target.value as SaleGrade })}
+            >
+              {SELLABLE.map((grade) => (
+                <option key={grade} value={grade}>
+                  {EGG_GRADES[grade]} (stok {formatNumber(available(grade))} butir)
+                </option>
+              ))}
+            </Select>
+            <p className="muted">
+              Telur dari kandang dalam masa henti obat tidak bisa dijual.
+            </p>
+            <div className="grid-2">
+              <NumberField
+                id="sale-kg"
+                label="Berat"
+                unit="kg"
+                decimal
+                value={form.weight_kg}
+                onChange={(v) => setForm({ ...form, weight_kg: v })}
+              />
+              <NumberField
+                id="sale-price"
+                label="Harga per kg"
+                unit="Rp"
+                decimal
+                value={form.price_per_kg}
+                onChange={(v) => setForm({ ...form, price_per_kg: v })}
+              />
+            </div>
+            <div className="grid-2">
+              <NumberField
+                id="sale-qty"
+                label="Jumlah butir"
+                optional
+                value={form.quantity}
+                onChange={(v) => setForm({ ...form, quantity: v })}
+                error={
+                  tooMany
+                    ? `Stok ${EGG_GRADES[form.grade].toLowerCase()} hanya ${formatNumber(available(form.grade))} butir.`
+                    : undefined
+                }
+              />
+              <label>
+                <span>
+                  Catatan <span className="muted">– opsional</span>
+                </span>
+                <input
+                  value={form.notes}
+                  maxLength={500}
+                  onChange={(e) => setForm({ ...form, notes: e.target.value })}
+                />
+              </label>
+            </div>
+            {form.quantity.trim() === '' && estimate !== null && (
+              <p className="muted">
+                Perkiraan {formatNumber(estimate)} butir ({eggWeight} g per butir).
+              </p>
+            )}
+            <Button type="submit" size="lg" fullWidth disabled={!valid}>
+              Simpan penjualan
+            </Button>
+          </form>
+        </Card>
+
+        <section className="stack-sm">
+          <div className="row-between">
+            <h2>30 hari terakhir</h2>
+            <span className="muted">
+              {formatNumber(monthKg, 1)} kg · <strong>{formatRupiah(monthTotal)}</strong>
+            </span>
+          </div>
+          <FilterBar
+            search={search}
+            onSearchChange={setSearch}
+            searchPlaceholder="Cari pembeli atau catatan…"
+            searchLabel="Cari penjualan"
+            activeChip={gradeFilter}
+            onChipChange={setGradeFilter}
+            chips={[
+              { value: 'ALL', label: 'Semua' },
+              { value: 'GOOD', label: 'Telur bagus' },
+              { value: 'CRACKED', label: 'Retak' },
+              { value: 'DIRTY', label: 'Kotor' },
+            ]}
+          />
+          {filteredSales.length === 0 ? (
+            <Card>
+              <p className="muted">Belum ada penjualan.</p>
+            </Card>
+          ) : (
+            <DataTable
+              rows={filteredSales}
+              rowKey={(s) => s.id}
+              columns={[
+                { key: 'date', header: 'Tanggal', render: (s) => formatDate(s.sale_date) },
+                { key: 'buyer', header: 'Pembeli', render: (s) => <strong>{s.buyer_name}</strong> },
+                { key: 'grade', header: 'Jenis', render: (s) => <Badge tone="neutral">{EGG_GRADES[s.grade]}</Badge> },
+                {
+                  key: 'weight',
+                  header: 'Berat / Butir',
+                  align: 'right',
+                  render: (s) => (
+                    <span>
+                      {formatNumber(Number(s.weight_kg), 1)} kg ({s.quantity_estimated ? '±' : ''}
+                      {formatNumber(s.quantity)})
+                    </span>
+                  ),
+                },
+                {
+                  key: 'total',
+                  header: 'Total',
+                  align: 'right',
+                  render: (s) => <strong>{formatRupiah(Number(s.total))}</strong>,
+                },
+                {
+                  key: 'actions',
+                  header: '',
+                  align: 'right',
+                  render: (s) => (
+                    <Button
+                      variant="danger"
+                      icon={<Trash2 size={16} aria-hidden />}
+                      onClick={() => setPendingDelete(s)}
+                    >
+                      Hapus
+                    </Button>
+                  ),
+                },
+              ]}
+              renderMobileCard={(s) => (
+                <Card stack>
+                  <div className="row-between">
+                    <strong>
+                      {formatDate(s.sale_date)} · {s.buyer_name}
+                    </strong>
+                    <strong>{formatRupiah(Number(s.total))}</strong>
+                  </div>
+                  <div className="muted">
+                    {EGG_GRADES[s.grade]} · {formatNumber(Number(s.weight_kg), 1)} kg ·{' '}
+                    {s.quantity_estimated ? '±' : ''}
+                    {formatNumber(s.quantity)} butir · {formatRupiah(Number(s.price_per_kg))}/kg
+                    {s.notes && ` · ${s.notes}`}
+                  </div>
+                  <Button
+                    variant="danger"
+                    icon={<Trash2 size={18} aria-hidden />}
+                    style={{ alignSelf: 'flex-start' }}
+                    onClick={() => setPendingDelete(s)}
+                  >
+                    Hapus
+                  </Button>
+                </Card>
+              )}
+            />
+          )}
+        </section>
+      </StickyPanel>
 
       <ConfirmSheet
         open={pendingDelete !== null}

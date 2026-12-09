@@ -2,6 +2,8 @@ import {
   AlertTriangle,
   ArrowDownRight,
   ArrowUpRight,
+  Building2,
+  CheckCircle2,
   ChevronRight,
   CloudSun,
   Cpu,
@@ -16,7 +18,17 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, apiBlob } from '../../api/client'
 import type { DashboardAlerts, House, WeeklyReport, WeeklyRow } from '../../api/types'
-import { Banner, Button, Card, Skeleton } from '../../components/ui'
+import {
+  Badge,
+  Banner,
+  Button,
+  Card,
+  GlassCard,
+  Skeleton,
+  StatCard,
+  StickyPanel,
+} from '../../components/ui'
+import { farmDate } from '../../lib/farmDate'
 import { formatDate, formatNumber } from '../../lib/format'
 import { downloadBlob } from '../../lib/share'
 import TrendChart, { type TrendPoint } from './TrendChart'
@@ -41,15 +53,13 @@ function perDay(row: WeeklyRow | undefined): number | null {
   return row && row.days > 0 ? Math.round(row.eggs / row.days) : null
 }
 
-function Tile({
-  label,
+function TrendMeta({
   value,
   previous,
   unit,
   digits,
   lowerIsBetter = false,
 }: {
-  label: string
   value: number | null | undefined
   previous: number | null | undefined
   unit: string
@@ -57,36 +67,30 @@ function Tile({
   lowerIsBetter?: boolean
 }) {
   const change = value != null && previous != null ? value - previous : null
-  const better = change === null || change === 0 ? null : (change < 0) === lowerIsBetter
-  const changeCls = [
+  if (change === null) return <span className="muted">Belum ada pembanding</span>
+  const better = change === 0 ? null : (change < 0) === lowerIsBetter
+  const cls = [
     'kpi__change',
     better === true && 'kpi__change--better',
     better === false && 'kpi__change--worse',
   ]
     .filter(Boolean)
     .join(' ')
-
   return (
-    <div className="kpi">
-      <span className="muted">{label}</span>
-      <strong>{value != null ? `${formatNumber(value, digits)}${unit}` : '–'}</strong>
-      {change !== null && (
-        <span className={changeCls}>
-          {change > 0 ? (
-            <ArrowUpRight size={16} aria-hidden />
-          ) : change < 0 ? (
-            <ArrowDownRight size={16} aria-hidden />
-          ) : (
-            <Minus size={16} aria-hidden />
-          )}
-          <span>
-            {formatNumber(Math.abs(change), digits)}
-            {unit} dari minggu lalu
-            {better === null ? '' : better ? ' (lebih baik)' : ' (lebih buruk)'}
-          </span>
-        </span>
+    <span className={cls}>
+      {change > 0 ? (
+        <ArrowUpRight size={16} aria-hidden />
+      ) : change < 0 ? (
+        <ArrowDownRight size={16} aria-hidden />
+      ) : (
+        <Minus size={16} aria-hidden />
       )}
-    </div>
+      <span>
+        {formatNumber(Math.abs(change), digits)}
+        {unit} dari minggu lalu
+        {better === null ? '' : better ? ' (lebih baik)' : ' (lebih buruk)'}
+      </span>
+    </span>
   )
 }
 
@@ -94,7 +98,7 @@ export default function DashboardPage() {
   const [weeks, setWeeks] = useState(12)
   const [report, setReport] = useState<WeeklyReport | null>(null)
   const [alerts, setAlerts] = useState<DashboardAlerts | null>(null)
-  const [houses, setHouses] = useState<string[]>([])
+  const [houseList, setHouseList] = useState<House[]>([])
   const [showTable, setShowTable] = useState(false)
   const [retraining, setRetraining] = useState(false)
   const [retrainMessage, setRetrainMessage] = useState('')
@@ -109,7 +113,7 @@ export default function DashboardPage() {
       ])
       setReport(r)
       setAlerts(a)
-      setHouses(h.map((x) => x.name).sort((a, b) => a.localeCompare(b, 'id', { numeric: true })))
+      setHouseList([...h].sort((x, y) => x.name.localeCompare(y.name, 'id', { numeric: true })))
     } catch (err) {
       setError((err as Error).message)
     }
@@ -119,12 +123,29 @@ export default function DashboardPage() {
     load()
   }, [load])
 
+  const houses = houseList.map((h) => h.name)
+
   async function download(kind: 'csv' | 'pdf') {
     try {
       const blob = await apiBlob(`/reports/weekly.${kind}?weeks=${weeks}`)
       downloadBlob(blob, `laporan-mingguan.${kind}`)
     } catch (err) {
       setError((err as Error).message)
+    }
+  }
+
+  async function triggerRetrain() {
+    setRetraining(true)
+    setRetrainMessage('')
+    setError('')
+    try {
+      const res = await api<{ version: string }>('/models/anomaly/retrain', { method: 'POST' })
+      setRetrainMessage(`Model deteksi berhasil dilatih ulang (${res.version}).`)
+      await load()
+    } catch (err) {
+      setError((err as Error).message)
+    } finally {
+      setRetraining(false)
     }
   }
 
@@ -171,216 +192,306 @@ export default function DashboardPage() {
       ].filter((x): x is { to: string; text: string } => Boolean(x))
     : []
 
-  async function triggerRetrain() {
-    setRetraining(true)
-    setRetrainMessage('')
-    setError('')
-    try {
-      const res = await api<{ version: string }>('/models/anomaly/retrain', { method: 'POST' })
-      setRetrainMessage(`Model deteksi berhasil dilatih ulang (${res.version}).`)
-      await load()
-    } catch (err) {
-      setError((err as Error).message)
-    } finally {
-      setRetraining(false)
-    }
-  }
-
-  return (
-    <div className="stack">
-      <div className="row row--between">
-        <h1 style={{ margin: 0 }}>Dashboard</h1>
-        <Link className="ui-btn ui-btn--secondary" to="/pemilik/asisten">
-          <Sparkles size={18} aria-hidden /> Tanya Asisten
-        </Link>
-      </div>
-      {error && <Banner tone="error">{error}</Banner>}
-      {retrainMessage && <Banner tone="success">{retrainMessage}</Banner>}
-
-      {alertItems.length > 0 && (
-        <Card tone="warning" stack aria-label="Perlu perhatian">
-          <div className="row">
+  const asidePanel = (
+    <>
+      <GlassCard
+        tone={alertItems.length > 0 ? 'warning' : 'default'}
+        stack
+        aria-label="Perlu perhatian"
+      >
+        <div className="row-between">
+          <span className="eyebrow">02 · PERLU PERHATIAN</span>
+          <Badge tone={alertItems.length > 0 ? 'warn' : 'ok'}>
+            {alertItems.length > 0 ? `${alertItems.length} item` : 'Aman'}
+          </Badge>
+        </div>
+        <h2 style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          {alertItems.length > 0 ? (
             <AlertTriangle size={22} aria-hidden />
-            <h2 style={{ margin: 0 }}>Perlu perhatian</h2>
-          </div>
+          ) : (
+            <CheckCircle2 size={22} aria-hidden />
+          )}
+          <span>Perlu perhatian</span>
+        </h2>
+        {alertItems.length === 0 ? (
+          <p className="muted">Tidak ada peringatan atau kendala mendesak hari ini.</p>
+        ) : (
           <ul className="item-list">
             {alertItems.map((item) => (
               <li key={item.text}>
                 <Link className="tap-link row--between" style={{ width: '100%' }} to={item.to}>
                   <span>{item.text}</span>
-                  <ChevronRight size={20} aria-hidden />
+                  <ChevronRight size={18} aria-hidden />
                 </Link>
               </li>
             ))}
           </ul>
-        </Card>
+        )}
+      </GlassCard>
+
+      {alerts?.week_weather && (
+        <GlassCard stack aria-label="Cuaca minggu ini">
+          <span className="eyebrow">03 · CUACA 7 HARI</span>
+          <div className="row">
+            <CloudSun size={22} aria-hidden />
+            <h3>Cuaca minggu ini</h3>
+          </div>
+          <div>
+            Suhu maks rata-rata:{' '}
+            <strong className="tabular">
+              {alerts.week_weather.avg_temp_max_c != null
+                ? `${formatNumber(alerts.week_weather.avg_temp_max_c, 1)}°C`
+                : '–'}
+            </strong>
+          </div>
+          <div className="muted">
+            Puncak{' '}
+            {alerts.week_weather.max_temp_c != null
+              ? `${formatNumber(alerts.week_weather.max_temp_c, 1)}°C`
+              : '–'}{' '}
+            · Hujan {formatNumber(alerts.week_weather.total_rain_mm, 1)} mm (
+            {alerts.week_weather.days} hari)
+          </div>
+        </GlassCard>
       )}
 
-      <Card aria-label="Minggu ini">
-        <h2 style={{ marginBottom: 4 }}>Minggu ini · semua kandang</h2>
-        <p className="muted" style={{ marginTop: 0 }}>
-          {thisWeek
-            ? `${thisWeek.days} hari tercatat sejak ${formatDate(thisWeek.week_start)}`
-            : 'Belum ada catatan minggu ini.'}
-        </p>
+      {alerts?.anomaly_model && (
+        <GlassCard stack aria-label="Model deteksi anomali">
+          <span className="eyebrow">04 · DETEKSI ANOMALI</span>
+          <div className="row">
+            <Cpu size={22} aria-hidden />
+            <h3>Model UC7</h3>
+          </div>
+          <div className="stack-sm" style={{ gap: 4 }}>
+            <div>
+              Versi: <strong>{alerts.anomaly_model.version}</strong>
+            </div>
+            <div className="muted">
+              Terakhir dilatih:{' '}
+              {alerts.anomaly_model.trained_at
+                ? formatDate(alerts.anomaly_model.trained_at.slice(0, 10))
+                : 'Aturan bawaan PRD'}
+            </div>
+          </div>
+          <Button
+            variant="secondary"
+            fullWidth
+            icon={<RefreshCw size={18} aria-hidden />}
+            disabled={retraining}
+            onClick={triggerRetrain}
+          >
+            {retraining ? 'Melatih ulang…' : 'Latih ulang model'}
+          </Button>
+        </GlassCard>
+      )}
+    </>
+  )
+
+  return (
+    <div className="stack">
+      <GlassCard className="hero-card">
+        <div className="stack-sm" style={{ gap: 8 }}>
+          <span className="eyebrow">01 · RINGKASAN PETERNAKAN</span>
+          <h1>Dashboard</h1>
+          <div className="row">
+            <Badge tone="neutral">{formatDate(farmDate())}</Badge>
+            <span className="muted">
+              {thisWeek
+                ? `${thisWeek.days} hari tercatat sejak ${formatDate(thisWeek.week_start)}`
+                : 'Belum ada catatan minggu ini.'}
+            </span>
+            {alerts?.week_weather?.avg_temp_max_c != null && (
+              <Badge tone="info" icon={<CloudSun size={15} aria-hidden />}>
+                {formatNumber(alerts.week_weather.avg_temp_max_c, 1)}°C
+              </Badge>
+            )}
+          </div>
+        </div>
+        <div className="row">
+          <Link className="ui-btn ui-btn--secondary" to="/pemilik/asisten">
+            <Sparkles size={18} aria-hidden /> Tanya Asisten
+          </Link>
+        </div>
+      </GlassCard>
+
+      {error && <Banner tone="error">{error}</Banner>}
+      {retrainMessage && <Banner tone="success">{retrainMessage}</Banner>}
+
+      <section aria-label="Minggu ini">
         <div className="kpi-grid">
-          <Tile
+          <StatCard
             label="Produksi telur (HDP)"
-            value={thisWeek?.hdp}
-            previous={lastWeek?.hdp}
-            unit="%"
-            digits={1}
+            value={thisWeek?.hdp != null ? `${formatNumber(thisWeek.hdp, 1)}%` : '–'}
+            meta={
+              <TrendMeta
+                value={thisWeek?.hdp}
+                previous={lastWeek?.hdp}
+                unit="%"
+                digits={1}
+              />
+            }
           />
-          <Tile
+          <StatCard
             label="Efisiensi pakan (FCR)"
-            value={thisWeek?.fcr}
-            previous={lastWeek?.fcr}
-            unit=""
-            digits={2}
-            lowerIsBetter
+            value={thisWeek?.fcr != null ? formatNumber(thisWeek.fcr, 2) : '–'}
+            meta={
+              <TrendMeta
+                value={thisWeek?.fcr}
+                previous={lastWeek?.fcr}
+                unit=""
+                digits={2}
+                lowerIsBetter
+              />
+            }
           />
-          <Tile
+          <StatCard
             label="Kematian"
-            value={thisWeek?.mortality_pct}
-            previous={lastWeek?.mortality_pct}
-            unit="%"
-            digits={2}
-            lowerIsBetter
+            value={
+              thisWeek?.mortality_pct != null
+                ? `${formatNumber(thisWeek.mortality_pct, 2)}%`
+                : '–'
+            }
+            meta={
+              <TrendMeta
+                value={thisWeek?.mortality_pct}
+                previous={lastWeek?.mortality_pct}
+                unit="%"
+                digits={2}
+                lowerIsBetter
+              />
+            }
           />
-          <Tile
+          <StatCard
             label="Telur per hari"
-            value={perDay(thisWeek)}
-            previous={perDay(lastWeek)}
-            unit=""
-            digits={0}
+            value={perDay(thisWeek) != null ? formatNumber(perDay(thisWeek)!, 0) : '–'}
+            meta={
+              <TrendMeta
+                value={perDay(thisWeek)}
+                previous={perDay(lastWeek)}
+                unit=""
+                digits={0}
+              />
+            }
           />
         </div>
-      </Card>
+      </section>
 
-      {(alerts?.week_weather || alerts?.anomaly_model) && (
-        <div className="kpi-grid">
-          {alerts?.week_weather && (
-            <Card stack aria-label="Cuaca minggu ini">
-              <div className="row">
-                <CloudSun size={20} aria-hidden />
-                <strong>Cuaca 7 hari terakhir</strong>
-              </div>
-              <div>
-                Suhu maks rata-rata:{' '}
-                <strong>
-                  {alerts.week_weather.avg_temp_max_c != null
-                    ? `${formatNumber(alerts.week_weather.avg_temp_max_c, 1)}°C`
-                    : '–'}
-                </strong>{' '}
-                (puncak{' '}
-                {alerts.week_weather.max_temp_c != null
-                  ? `${formatNumber(alerts.week_weather.max_temp_c, 1)}°C`
-                  : '–'}
-                )
-              </div>
-              <div className="muted">
-                Total hujan: {formatNumber(alerts.week_weather.total_rain_mm, 1)} mm (
-                {alerts.week_weather.days} hari tercatat)
-              </div>
-            </Card>
-          )}
-          {alerts?.anomaly_model && (
-            <Card stack aria-label="Model deteksi anomali">
-              <div className="row">
-                <Cpu size={20} aria-hidden />
-                <strong>Model deteksi anomali (UC7)</strong>
-              </div>
-              <div>
-                Versi: <strong>{alerts.anomaly_model.version}</strong>
-              </div>
-              <div className="muted">
-                Terakhir dilatih:{' '}
-                {alerts.anomaly_model.trained_at
-                  ? formatDate(alerts.anomaly_model.trained_at.slice(0, 10))
-                  : 'Aturan bawaan PRD'}
-              </div>
+      <StickyPanel aside={asidePanel}>
+        <Card>
+          <div className="row row--between">
+            <label className="inline-label">
+              <span>Periode</span>
+              <select value={weeks} onChange={(e) => setWeeks(Number(e.target.value))}>
+                <option value={4}>4 minggu</option>
+                <option value={12}>12 minggu</option>
+                <option value={26}>26 minggu</option>
+              </select>
+            </label>
+            <div className="row">
               <Button
                 variant="secondary"
-                icon={<RefreshCw size={18} aria-hidden />}
-                disabled={retraining}
-                onClick={triggerRetrain}
+                icon={<Download size={18} aria-hidden />}
+                onClick={() => download('csv')}
               >
-                {retraining ? 'Melatih ulang…' : 'Latih ulang model'}
+                Ekspor CSV
               </Button>
-            </Card>
-          )}
-        </div>
-      )}
+              <Button
+                variant="secondary"
+                icon={<FileText size={18} aria-hidden />}
+                onClick={() => download('pdf')}
+              >
+                Ekspor PDF
+              </Button>
+            </div>
+          </div>
+        </Card>
 
-      <div className="row row--between">
-        <label className="inline-label">
-          <span>Periode</span>
-          <select value={weeks} onChange={(e) => setWeeks(Number(e.target.value))}>
-            <option value={4}>4 minggu</option>
-            <option value={12}>12 minggu</option>
-            <option value={26}>26 minggu</option>
-          </select>
-        </label>
-        <div className="row">
-          <Button
-            variant="secondary"
-            icon={<Download size={18} aria-hidden />}
-            onClick={() => download('csv')}
-          >
-            Ekspor CSV
-          </Button>
-          <Button
-            variant="secondary"
-            icon={<FileText size={18} aria-hidden />}
-            onClick={() => download('pdf')}
-          >
-            Ekspor PDF
-          </Button>
-        </div>
-      </div>
+        {!report && !error ? (
+          <Skeleton lines={4} />
+        ) : (
+          report && (
+            <>
+              <div className="charts-grid">
+                <TrendChart
+                  title="HDP per kandang (%)"
+                  unit="%"
+                  digits={1}
+                  houses={houses}
+                  data={series(report, 'hdp')}
+                />
+                <TrendChart
+                  title="FCR per kandang"
+                  unit=""
+                  digits={2}
+                  houses={houses}
+                  data={series(report, 'fcr')}
+                />
+              </div>
+              <TrendChart
+                title="Kematian per kandang (%)"
+                unit="%"
+                digits={2}
+                houses={houses}
+                data={series(report, 'mortality_pct')}
+              />
+              <p className="muted">
+                FCR = kg pakan ÷ kg telur (berat telur {report.egg_weight_g} g). Kematian = ayam
+                mati ÷ ayam di awal minggu.
+              </p>
 
-      {!report && !error ? (
-        <Skeleton lines={4} />
-      ) : (
-        report && (
-          <>
-            <TrendChart
-              title="HDP per kandang (%)"
-              unit="%"
-              digits={1}
-              houses={houses}
-              data={series(report, 'hdp')}
-            />
-            <TrendChart
-              title="FCR per kandang"
-              unit=""
-              digits={2}
-              houses={houses}
-              data={series(report, 'fcr')}
-            />
-            <TrendChart
-              title="Kematian per kandang (%)"
-              unit="%"
-              digits={2}
-              houses={houses}
-              data={series(report, 'mortality_pct')}
-            />
-            <p className="muted">
-              FCR = kg pakan ÷ kg telur (berat telur {report.egg_weight_g} g). Kematian = ayam mati
-              ÷ ayam di awal minggu.
-            </p>
+              {houseList.length > 0 && (
+                <section className="stack-sm" aria-labelledby="houses-overview-heading">
+                  <span className="eyebrow">05 · KONDISI KANDANG</span>
+                  <h2 id="houses-overview-heading">Ringkasan kandang</h2>
+                  <div className="cards-grid">
+                    {houseList.map((h) => (
+                      <Card key={h.id} stack>
+                        <div className="row-between">
+                          <span className="row" style={{ gap: 8 }}>
+                            <Building2 size={18} aria-hidden />
+                            <strong>{h.name}</strong>
+                          </span>
+                          <Badge tone={h.active_flock ? 'ok' : 'neutral'}>
+                            {h.active_flock ? 'Aktif' : 'Kosong'}
+                          </Badge>
+                        </div>
+                        <div className="tabular" style={{ fontSize: 22, fontWeight: 800 }}>
+                          {h.active_flock
+                            ? `${formatNumber(h.active_flock.live_birds)} ekor`
+                            : 'Belum ada flock'}
+                        </div>
+                        <div className="muted">
+                          {h.active_flock
+                            ? `${h.active_flock.breed}${h.capacity != null ? ` · kapasitas ${formatNumber(h.capacity)}` : ''}`
+                            : h.capacity != null
+                              ? `Kapasitas ${formatNumber(h.capacity)} ekor`
+                              : 'Belum ada flock aktif'}
+                        </div>
+                        {h.withdrawal_until && (
+                          <Badge tone="bad">
+                            Masa henti s/d {formatDate(h.withdrawal_until)}
+                          </Badge>
+                        )}
+                      </Card>
+                    ))}
+                  </div>
+                </section>
+              )}
 
-            <Button
-              variant="secondary"
-              icon={<Table size={20} aria-hidden />}
-              onClick={() => setShowTable((v) => !v)}
-            >
-              {showTable ? 'Sembunyikan tabel' : 'Lihat tabel angka'}
-            </Button>
-            {showTable && <ReportTable rows={[...report.farm, ...report.rows]} />}
-          </>
-        )
-      )}
+              <div>
+                <Button
+                  variant="secondary"
+                  icon={<Table size={20} aria-hidden />}
+                  onClick={() => setShowTable((v) => !v)}
+                >
+                  {showTable ? 'Sembunyikan tabel' : 'Lihat tabel angka'}
+                </Button>
+              </div>
+              {showTable && <ReportTable rows={[...report.farm, ...report.rows]} />}
+            </>
+          )
+        )}
+      </StickyPanel>
     </div>
   )
 }
@@ -388,8 +499,8 @@ export default function DashboardPage() {
 function ReportTable({ rows }: { rows: WeeklyRow[] }) {
   const show = (v: number | null, digits: number) => (v === null ? '–' : formatNumber(v, digits))
   return (
-    <Card className="table-wrap">
-      <table>
+    <div className="table-scroll">
+      <table className="data-table">
         <thead>
           <tr>
             <th>Minggu</th>
@@ -415,6 +526,6 @@ function ReportTable({ rows }: { rows: WeeklyRow[] }) {
           ))}
         </tbody>
       </table>
-    </Card>
+    </div>
   )
 }

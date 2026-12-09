@@ -5,7 +5,18 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { api } from '../../api/client'
 import type { DailyWeather, FeedBatch } from '../../api/types'
 import NumberField from '../../components/NumberField'
-import { Banner, Button, Card, PageHeader, Select, Skeleton, Stepper } from '../../components/ui'
+import {
+  Badge,
+  Banner,
+  Button,
+  Card,
+  GlassCard,
+  PageHeader,
+  Select,
+  Skeleton,
+  Stepper,
+  StickyPanel,
+} from '../../components/ui'
 import { getMeta, type LocalAlert, type LocalRecord, type RecordValues, type TrayCategory } from '../../db/db'
 import { addPhoto, removePhoto, trayPhotos } from '../../db/photos'
 import { findRecord, liveBirdsAtStart, saveRecord } from '../../db/records'
@@ -108,7 +119,7 @@ export default function RecordForm() {
   const [newPhotos, setNewPhotos] = useState<NewTrayPhoto[]>([])
   const eggsPerTray = useLiveQuery(() => getMeta(db, 'eggs_per_tray', 30), [db], 30)
   const feedBatches = useLiveQuery(() => getMeta<FeedBatch[]>(db, 'feed_batches', []), [db], [])
-  const weatherList = useLiveQuery(() => getMeta<DailyWeather[]>(db, 'weather', []), [db], [])
+  const weatherList = useLiveQuery(() => getMeta<DailyWeather[]>(db, 'weather', []), [db])
   const savedPhotos = useLiveQuery(() => trayPhotos(db, houseId, date), [db, houseId, date], [])
 
   useEffect(() => {
@@ -142,7 +153,12 @@ export default function RecordForm() {
     }
   }, [loadedId, feedBatchId, feedBatches])
 
-  if (house === undefined || existing === undefined || liveBirds === undefined) {
+  if (
+    house === undefined ||
+    existing === undefined ||
+    liveBirds === undefined ||
+    weatherList === undefined
+  ) {
     return <Skeleton lines={4} />
   }
   if (!house || !flock) {
@@ -306,7 +322,7 @@ export default function RecordForm() {
       const curEggs =
         values.eggs_good + values.eggs_cracked + values.eggs_dirty + values.eggs_rejected
       const birdsNow = liveBirds ?? 0
-      const dayWeather = weatherList.find((w) => w.weather_date === date)
+      const dayWeather = (weatherList ?? []).find((w) => w.weather_date === date)
       const model = await getMeta<AnomalyModel | null>(db, 'anomaly_model', null)
       const anomaly = evaluateAnomaly(
         {
@@ -375,9 +391,65 @@ export default function RecordForm() {
     }
   }
 
+  const dayWeather = weatherList.find((w) => w.weather_date === date)
+
+  const liveSummaryAside = (
+    <GlassCard stack aria-label="Pratinjau">
+      <span className="eyebrow">RINGKASAN LANGSUNG</span>
+      <h2>Pratinjau harian</h2>
+      <div className="preview">
+        <div>
+          <span className="muted">Produksi (HDP)</span>
+          <strong data-testid="preview-hdp">{formatNumber(hdp(totalEggs, liveBirds), 1)}%</strong>
+        </div>
+        <div>
+          <span className="muted">Pakan/ekor</span>
+          <strong data-testid="preview-feed">
+            {formatNumber(feedPerBirdGrams(feed, liveBirds), 1)} g
+          </strong>
+        </div>
+        <div>
+          <span className="muted">Total telur</span>
+          <strong>{formatNumber(totalEggs)}</strong>
+        </div>
+      </div>
+      <div className="stack-sm">
+        <div className="row-between">
+          <span className="muted">Tanggal</span>
+          <strong>{formatDate(date)}</strong>
+        </div>
+        <div className="row-between">
+          <span className="muted">Ayam hidup awal</span>
+          <strong className="tabular">{formatNumber(liveBirds)} ekor</strong>
+        </div>
+        {dayWeather && (
+          <div className="stack-sm" style={{ gap: 4 }}>
+            <span className="muted">Cuaca {formatDate(date)}</span>
+            <Badge tone="info" icon={<CloudSun size={15} aria-hidden />}>
+              {[
+                dayWeather.temp_min_c != null && dayWeather.temp_max_c != null
+                  ? `${formatNumber(dayWeather.temp_min_c, 0)}–${formatNumber(dayWeather.temp_max_c, 0)}°C`
+                  : '–',
+                dayWeather.humidity_pct != null
+                  ? `lembap ${formatNumber(dayWeather.humidity_pct, 0)}%`
+                  : null,
+                dayWeather.rain_mm != null
+                  ? `hujan ${formatNumber(dayWeather.rain_mm, 1)} mm`
+                  : null,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </Badge>
+          </div>
+        )}
+      </div>
+    </GlassCard>
+  )
+
   return (
     <form className="stack" onSubmit={submit} noValidate>
       <PageHeader
+        eyebrow="CATAT HARIAN · 3 LANGKAH"
         title={house.name}
         backTo={backUrl}
         subtitle={
@@ -411,27 +483,9 @@ export default function RecordForm() {
           lagi.
         </Banner>
       )}
-      {(() => {
-        const dayWeather = weatherList.find((w) => w.weather_date === date)
-        if (!dayWeather) return null
-        return (
-          <Banner tone="info">
-            <span className="row" style={{ gap: 6 }}>
-              <CloudSun size={18} aria-hidden />
-              <span>
-                Cuaca {formatDate(date)}:{' '}
-                {dayWeather.temp_min_c != null && dayWeather.temp_max_c != null
-                  ? `${formatNumber(dayWeather.temp_min_c, 0)}–${formatNumber(dayWeather.temp_max_c, 0)}°C`
-                  : '–'}
-                {dayWeather.humidity_pct != null && ` · lembap ${formatNumber(dayWeather.humidity_pct, 0)}%`}
-                {dayWeather.rain_mm != null && ` · hujan ${formatNumber(dayWeather.rain_mm, 1)} mm`}
-              </span>
-            </span>
-          </Banner>
-        )
-      })()}
 
-      <Stepper steps={STEPS} current={step} onSelect={setStep} />
+      <StickyPanel aside={liveSummaryAside}>
+        <Stepper steps={STEPS} current={step} onSelect={setStep} />
 
       {step === 0 && (
         <>
@@ -589,27 +643,6 @@ export default function RecordForm() {
         </Card>
       )}
 
-      <Card aria-label="Pratinjau">
-        <div className="preview">
-          <div>
-            <span className="muted">Produksi (HDP)</span>
-            <strong data-testid="preview-hdp">
-              {formatNumber(hdp(totalEggs, liveBirds), 1)}%
-            </strong>
-          </div>
-          <div>
-            <span className="muted">Pakan/ekor</span>
-            <strong data-testid="preview-feed">
-              {formatNumber(feedPerBirdGrams(feed, liveBirds), 1)} g
-            </strong>
-          </div>
-          <div>
-            <span className="muted">Total telur</span>
-            <strong>{formatNumber(totalEggs)}</strong>
-          </div>
-        </div>
-      </Card>
-
       {submitted && !values && (
         <Banner tone="error">
           Ada isian yang perlu diperbaiki. Periksa tulisan merah di atas.
@@ -641,7 +674,7 @@ export default function RecordForm() {
             </Button>
           </div>
         ) : (
-          <div className="stack stack--tight">
+          <div className="stack stack--tight" style={{ width: '100%' }}>
             <Button
               type="submit"
               size="lg"
@@ -663,6 +696,7 @@ export default function RecordForm() {
           </div>
         )}
       </div>
+      </StickyPanel>
     </form>
   )
 }

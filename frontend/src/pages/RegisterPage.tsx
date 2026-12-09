@@ -1,8 +1,8 @@
-import { ArrowLeft, Eye, EyeOff, UserPlus } from 'lucide-react'
+import { ArrowLeft, Building2, Eye, EyeOff, ShieldCheck, UserPlus } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ApiError, NetworkError, registerOwner } from '../api/client'
-import { Banner, Button, Card, Field } from '../components/ui'
+import { Badge, Banner, Button, Field, GlassCard } from '../components/ui'
 
 /** UC1: owner self-registration creates a farm and OWNER account, then opens Atur peternakan. */
 export default function RegisterPage() {
@@ -45,94 +45,109 @@ export default function RegisterPage() {
   }
 
   return (
-    <main className="page" style={{ maxWidth: 480, paddingTop: 32 }}>
-      <div className="stack">
+    <main className="auth-shell">
+      <section className="auth-hero glass-surface" aria-label="Pendaftaran pemilik">
+        <span className="eyebrow">UC1 · PENDAFTARAN PEMILIK</span>
+        <h1>Mulai catat peternakan Anda sendiri dalam satu menit.</h1>
+        <p className="muted">
+          Setiap peternakan terpisah datanya secara penuh. Setelah mendaftar, Anda dapat mengatur
+          profil peternakan, menambah kandang, dan membuat akun untuk pekerja.
+        </p>
+        <div className="row">
+          <Badge tone="ok" icon={<Building2 size={15} aria-hidden />}>
+            Data peternakan terisolasi
+          </Badge>
+          <Badge tone="ok" icon={<ShieldCheck size={15} aria-hidden />}>
+            Akun pekerja dikelola pemilik
+          </Badge>
+        </div>
+      </section>
+
+      <GlassCard className="auth-card">
         <Link className="tap-link" to="/masuk">
-          <ArrowLeft size={22} aria-hidden />
+          <ArrowLeft size={20} aria-hidden />
           <span>Kembali ke halaman masuk</span>
         </Link>
-        <div>
-          <h1 style={{ marginBottom: 4 }}>Daftar peternakan baru</h1>
-          <p className="muted" style={{ margin: 0 }}>
+
+        <div className="stack-sm" style={{ gap: 6 }}>
+          <span className="eyebrow">AKUN BARU</span>
+          <h1 style={{ fontSize: 'clamp(26px, 2.2vw, 32px)' }}>Daftar peternakan baru</h1>
+          <p className="muted">
             Untuk pemilik peternakan. Akun pekerja dibuat nanti oleh pemilik di menu Pengguna.
           </p>
         </div>
 
-        <Card>
-          <form className="stack" onSubmit={submit}>
-            <Field id="reg-farm" label="Nama peternakan">
-              <input
-                id="reg-farm"
-                value={farmName}
-                maxLength={100}
-                placeholder="Contoh: Peternakan Beneng Bahagia"
-                onChange={(e) => setFarmName(e.target.value)}
-                required
-              />
-            </Field>
-            <Field id="reg-owner" label="Nama pemilik">
-              <input
-                id="reg-owner"
-                value={ownerName}
-                maxLength={100}
-                onChange={(e) => setOwnerName(e.target.value)}
-                required
-              />
-            </Field>
-            <Field
+        <form className="stack" onSubmit={submit}>
+          <Field id="reg-farm" label="Nama peternakan">
+            <input
+              id="reg-farm"
+              value={farmName}
+              maxLength={100}
+              placeholder="Contoh: Peternakan Beneng Bahagia"
+              onChange={(e) => setFarmName(e.target.value)}
+              required
+            />
+          </Field>
+          <Field id="reg-owner" label="Nama pemilik">
+            <input
+              id="reg-owner"
+              value={ownerName}
+              maxLength={100}
+              onChange={(e) => setOwnerName(e.target.value)}
+              required
+            />
+          </Field>
+          <Field
+            id="reg-username"
+            label="Username"
+            hint="Huruf, angka, titik atau garis bawah (minimal 3 karakter)."
+          >
+            <input
               id="reg-username"
-              label="Username"
-              hint="Huruf, angka, titik atau garis bawah (minimal 3 karakter)."
-            >
+              value={username}
+              pattern="[a-zA-Z0-9._]{3,50}"
+              autoComplete="username"
+              autoCapitalize="none"
+              onChange={(e) => setUsername(e.target.value)}
+              required
+            />
+          </Field>
+          <Field id="reg-password" label="Password" hint="Minimal 8 karakter.">
+            <div className="password-row">
               <input
-                id="reg-username"
-                value={username}
-                pattern="[a-zA-Z0-9._]{3,50}"
-                autoComplete="username"
-                autoCapitalize="none"
-                onChange={(e) => setUsername(e.target.value)}
+                id="reg-password"
+                type={showPassword ? 'text' : 'password'}
+                minLength={8}
+                value={password}
+                autoComplete="new-password"
+                onChange={(e) => setPassword(e.target.value)}
                 required
               />
-            </Field>
-            <Field id="reg-password" label="Password" hint="Minimal 8 karakter.">
-              <div className="password-wrap">
-                <input
-                  id="reg-password"
-                  type={showPassword ? 'text' : 'password'}
-                  minLength={8}
-                  value={password}
-                  autoComplete="new-password"
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                />
-                <Button
-                  type="button"
-                  variant="secondary"
-                  aria-pressed={showPassword}
-                  icon={
-                    showPassword ? <EyeOff size={20} aria-hidden /> : <Eye size={20} aria-hidden />
-                  }
-                  onClick={() => setShowPassword((v) => !v)}
-                >
-                  {showPassword ? 'Tutup' : 'Lihat'}
-                </Button>
-              </div>
-            </Field>
+              <Button
+                type="button"
+                variant="secondary"
+                aria-pressed={showPassword}
+                icon={showPassword ? <EyeOff size={18} aria-hidden /> : <Eye size={18} aria-hidden />}
+                onClick={() => setShowPassword((v) => !v)}
+              >
+                {showPassword ? 'Tutup' : 'Lihat'}
+              </Button>
+            </div>
+          </Field>
 
-            {error && <Banner tone="error">{error}</Banner>}
+          {error && <Banner tone="error">{error}</Banner>}
 
-            <Button
-              type="submit"
-              size="lg"
-              fullWidth
-              icon={<UserPlus size={22} aria-hidden />}
-              disabled={busy}
-            >
-              {busy ? 'Mendaftar…' : 'Daftar & Masuk'}
-            </Button>
-          </form>
-        </Card>
-      </div>
+          <Button
+            type="submit"
+            size="lg"
+            fullWidth
+            icon={<UserPlus size={20} aria-hidden />}
+            disabled={busy}
+          >
+            {busy ? 'Mendaftar…' : 'Daftar & Masuk'}
+          </Button>
+        </form>
+      </GlassCard>
     </main>
   )
 }
