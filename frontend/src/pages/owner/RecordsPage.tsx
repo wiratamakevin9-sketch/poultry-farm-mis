@@ -1,7 +1,9 @@
+import { Camera, Filter, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '../../api/client'
 import type { House, OwnerRecord, ServerPhoto } from '../../api/types'
 import AuthImage from '../../components/AuthImage'
+import { Banner, Button, Card, ConfirmSheet, EmptyState, Select, Skeleton } from '../../components/ui'
 import { addDays, farmDate } from '../../lib/farmDate'
 import { formatDate, formatDateTime, formatNumber } from '../../lib/format'
 import { TRAY_LABELS } from '../../lib/labels'
@@ -12,11 +14,13 @@ export default function RecordsPage() {
   const [houseId, setHouseId] = useState('')
   const [dateFrom, setDateFrom] = useState(addDays(today, -13))
   const [dateTo, setDateTo] = useState(today)
+  const [filtersOpen, setFiltersOpen] = useState(false)
   const [records, setRecords] = useState<OwnerRecord[] | null>(null)
   const [message, setMessage] = useState<{ kind: 'success' | 'error'; text: string } | null>(null)
   const [viewing, setViewing] = useState<{ record: OwnerRecord; photos: ServerPhoto[] } | null>(
     null,
   )
+  const [pendingDelete, setPendingDelete] = useState<OwnerRecord | null>(null)
 
   async function showPhotos(record: OwnerRecord) {
     const params = new URLSearchParams({
@@ -48,9 +52,11 @@ export default function RecordsPage() {
     load()
   }, [load])
 
-  async function remove(record: OwnerRecord) {
+  async function confirmRemove() {
+    if (!pendingDelete) return
+    const record = pendingDelete
+    setPendingDelete(null)
     const label = `${record.house_name}, ${formatDate(record.record_date)}`
-    if (!window.confirm(`Hapus catatan ${label}? Data tetap tersimpan sebagai arsip.`)) return
     setMessage(null)
     try {
       await api(`/records/${record.id}`, { method: 'DELETE' })
@@ -62,50 +68,71 @@ export default function RecordsPage() {
   }
 
   return (
-    <>
-      <h1>Catatan harian</h1>
-      <section className="card stack">
-        <label>
-          Kandang
-          <select value={houseId} onChange={(e) => setHouseId(e.target.value)}>
+    <div className="stack">
+      <div className="row row--between">
+        <h1 style={{ margin: 0 }}>Catatan harian</h1>
+        <Button
+          variant="secondary"
+          icon={<Filter size={20} aria-hidden />}
+          aria-expanded={filtersOpen}
+          onClick={() => setFiltersOpen((v) => !v)}
+        >
+          Saring
+        </Button>
+      </div>
+
+      {filtersOpen && (
+        <Card stack>
+          <Select
+            id="records-house-filter"
+            label="Kandang"
+            value={houseId}
+            onChange={(e) => setHouseId(e.target.value)}
+          >
             <option value="">Semua kandang</option>
             {houses.map((h) => (
               <option key={h.id} value={h.id}>
                 {h.name}
               </option>
             ))}
-          </select>
-        </label>
-        <div className="grid-2">
-          <label>
-            Dari
-            <input type="date" value={dateFrom} max={dateTo}
-              onChange={(e) => setDateFrom(e.target.value)} />
-          </label>
-          <label>
-            Sampai
-            <input type="date" value={dateTo} min={dateFrom} max={today}
-              onChange={(e) => setDateTo(e.target.value)} />
-          </label>
-        </div>
-      </section>
+          </Select>
+          <div className="grid-2">
+            <label>
+              Dari
+              <input
+                type="date"
+                value={dateFrom}
+                max={dateTo}
+                onChange={(e) => setDateFrom(e.target.value)}
+              />
+            </label>
+            <label>
+              Sampai
+              <input
+                type="date"
+                value={dateTo}
+                min={dateFrom}
+                max={today}
+                onChange={(e) => setDateTo(e.target.value)}
+              />
+            </label>
+          </div>
+        </Card>
+      )}
 
       {message && (
-        <div className={`alert ${message.kind === 'success' ? 'success' : ''}`} role="status"
-          style={{ marginBottom: 12 }}>
-          {message.text}
-        </div>
+        <Banner tone={message.kind === 'success' ? 'success' : 'error'}>{message.text}</Banner>
       )}
 
       {viewing && (
-        <section className="card stack" aria-label="Foto tray">
-          <div className="row" style={{ justifyContent: 'space-between' }}>
+        <Card stack aria-label="Foto tray">
+          <div className="row row--between">
             <h2 style={{ margin: 0 }}>
               Foto tray · {viewing.record.house_name}, {formatDate(viewing.record.record_date)}
             </h2>
-            <button className="small secondary" onClick={() => setViewing(null)}>
+            <Button variant="secondary" onClick={() => setViewing(null)}>
               Tutup
-            </button>
+            </Button>
           </div>
           <div className="photo-grid">
             {viewing.photos.map((photo) => {
@@ -121,16 +148,76 @@ export default function RecordsPage() {
               )
             })}
           </div>
-        </section>
+        </Card>
       )}
 
-      <section className="card">
-        {records === null ? (
-          <p className="muted">Memuat…</p>
-        ) : records.length === 0 ? (
-          <p className="muted">Belum ada catatan pada periode ini.</p>
-        ) : (
-          <div className="table-wrap">
+      {records === null ? (
+        <Skeleton lines={4} />
+      ) : records.length === 0 ? (
+        <EmptyState
+          title="Belum ada catatan pada periode ini"
+          description="Ubah saringan tanggal atau tunggu pekerja mengirim catatan harian."
+        />
+      ) : (
+        <>
+          {/* Cards on phones (PRD §7.4) */}
+          <div className="mobile-only stack">
+            {records.map((r) => {
+              const totalEggs = r.eggs_good + r.eggs_cracked + r.eggs_rejected + r.eggs_dirty
+              return (
+                <Card key={r.id} stack>
+                  <div className="row row--between">
+                    <strong>
+                      {r.house_name} · {formatDate(r.record_date)}
+                    </strong>
+                    <span className="muted">{r.updated_by_name}</span>
+                  </div>
+                  <div className="preview">
+                    <div>
+                      <span className="muted">Telur</span>
+                      <strong>{formatNumber(totalEggs)}</strong>
+                    </div>
+                    <div>
+                      <span className="muted">HDP</span>
+                      <strong>{formatNumber(r.hdp, 1)}%</strong>
+                    </div>
+                    <div>
+                      <span className="muted">Mati / Afkir</span>
+                      <strong>
+                        {formatNumber(r.dead)} / {formatNumber(r.culled)}
+                      </strong>
+                    </div>
+                  </div>
+                  <span className="muted">
+                    Pakan/ekor: {formatNumber(r.feed_per_bird_g, 1)} g · Kirim:{' '}
+                    {formatDateTime(r.server_updated_at)}
+                  </span>
+                  <div className="row">
+                    {r.photo_count > 0 && (
+                      <Button
+                        variant="secondary"
+                        icon={<Camera size={18} aria-hidden />}
+                        onClick={() => showPhotos(r)}
+                      >
+                        Foto ({r.photo_count})
+                      </Button>
+                    )}
+                    <Button
+                      variant="danger"
+                      icon={<Trash2 size={18} aria-hidden />}
+                      aria-label={`Hapus catatan ${r.house_name} ${formatDate(r.record_date)}`}
+                      onClick={() => setPendingDelete(r)}
+                    >
+                      Hapus
+                    </Button>
+                  </div>
+                </Card>
+              )
+            })}
+          </div>
+
+          {/* Table on >= 768px */}
+          <Card className="desktop-only table-wrap">
             <table>
               <thead>
                 <tr>
@@ -142,7 +229,7 @@ export default function RecordsPage() {
                   <th className="num">Mati</th>
                   <th className="num">Afkir</th>
                   <th>Diisi oleh</th>
-                  <th>Sinkron</th>
+                  <th>Terkirim</th>
                   <th>Foto</th>
                   <th></th>
                 </tr>
@@ -163,26 +250,43 @@ export default function RecordsPage() {
                     <td>{formatDateTime(r.server_updated_at)}</td>
                     <td>
                       {r.photo_count > 0 ? (
-                        <button className="small secondary" onClick={() => showPhotos(r)}>
+                        <Button variant="secondary" onClick={() => showPhotos(r)}>
                           Lihat ({r.photo_count})
-                        </button>
+                        </Button>
                       ) : (
                         '–'
                       )}
                     </td>
                     <td>
-                      <button className="small danger" onClick={() => remove(r)}
-                        aria-label={`Hapus catatan ${r.house_name} ${formatDate(r.record_date)}`}>
+                      <Button
+                        variant="danger"
+                        onClick={() => setPendingDelete(r)}
+                        aria-label={`Hapus catatan ${r.house_name} ${formatDate(r.record_date)}`}
+                      >
                         Hapus
-                      </button>
+                      </Button>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
-          </div>
-        )}
-      </section>
-    </>
+          </Card>
+        </>
+      )}
+
+      <ConfirmSheet
+        open={pendingDelete !== null}
+        title="Hapus catatan ini?"
+        message={
+          pendingDelete
+            ? `Hapus catatan ${pendingDelete.house_name}, ${formatDate(pendingDelete.record_date)}? Data tetap tersimpan sebagai arsip.`
+            : ''
+        }
+        confirmLabel="Ya, hapus"
+        danger
+        onConfirm={confirmRemove}
+        onCancel={() => setPendingDelete(null)}
+      />
+    </div>
   )
 }

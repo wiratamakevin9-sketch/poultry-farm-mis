@@ -1,5 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
+import { Check, Pill, Syringe } from 'lucide-react'
 import { useState } from 'react'
+import { Badge, Button, Card } from '../../components/ui'
 import { getMeta, type LocalVaccination } from '../../db/db'
 import { addDays, farmDate } from '../../lib/farmDate'
 import { formatDate } from '../../lib/format'
@@ -21,22 +23,22 @@ function VaccinationItem({ item }: { item: LocalVaccination }) {
       errors: undefined,
     })
     setConfirming(false)
-    sync.sync() // sends now if there is signal, otherwise waits in the queue
+    sync.sync()
   }
 
   const method = VACCINE_METHODS[item.method as VaccineMethod] ?? item.method
   return (
-    <li className="stack">
-      <div className="row" style={{ justifyContent: 'space-between' }}>
+    <li className="stack stack--tight">
+      <div className="row row--between">
         <strong>
           {item.house_name} · {item.vaccine_name}
         </strong>
         {item.status === 'DONE' ? (
-          <span className="badge ok">Sudah dilakukan</span>
+          <Badge tone="ok">Sudah dilakukan</Badge>
         ) : item.confirm_status === 'pending' ? (
-          <span className="badge warn">Dikonfirmasi, menunggu dikirim</span>
+          <Badge tone="warn">Dikonfirmasi, menunggu dikirim</Badge>
         ) : item.scheduled_date < today ? (
-          <span className="badge bad">Terlewat {formatDate(item.scheduled_date)}</span>
+          <Badge tone="bad">Terlewat {formatDate(item.scheduled_date)}</Badge>
         ) : null}
       </div>
       <span className="muted">
@@ -45,11 +47,14 @@ function VaccinationItem({ item }: { item: LocalVaccination }) {
         {item.status === 'DONE' && item.done_by_name && ` · oleh ${item.done_by_name}`}
       </span>
       {item.confirm_status === 'rejected' && item.errors && (
-        <span className="field-error">{Object.values(item.errors).join(' ')}</span>
+        <span className="field-error" role="alert">
+          {Object.values(item.errors).join(' ')}
+        </span>
       )}
-      {item.status !== 'DONE' && item.confirm_status !== 'pending' && (
-        confirming ? (
-          <div className="stack">
+      {item.status !== 'DONE' &&
+        item.confirm_status !== 'pending' &&
+        (confirming ? (
+          <div className="stack stack--tight">
             <label>
               <span>
                 Catatan <span className="muted">– opsional</span>
@@ -57,16 +62,24 @@ function VaccinationItem({ item }: { item: LocalVaccination }) {
               <input value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
             </label>
             <div className="row">
-              <button onClick={confirm}>Ya, sudah divaksin</button>
-              <button className="secondary" onClick={() => setConfirming(false)}>Batal</button>
+              <Button icon={<Check size={20} aria-hidden />} onClick={confirm}>
+                Ya, sudah divaksin
+              </Button>
+              <Button variant="secondary" onClick={() => setConfirming(false)}>
+                Batal
+              </Button>
             </div>
           </div>
         ) : (
-          <button style={{ alignSelf: 'flex-start' }} onClick={() => setConfirming(true)}>
+          <Button
+            size="lg"
+            icon={<Check size={20} aria-hidden />}
+            onClick={() => setConfirming(true)}
+            style={{ alignSelf: 'flex-start' }}
+          >
             Konfirmasi
-          </button>
-        )
-      )}
+          </Button>
+        ))}
     </li>
   )
 }
@@ -84,22 +97,27 @@ export default function TodayPanel() {
   )
 
   const due = items.filter(
-    (v) => (v.scheduled_date <= today && v.status !== 'DONE') || (v.scheduled_date === today && v.status === 'DONE'),
+    (v) =>
+      (v.scheduled_date <= today && v.status !== 'DONE') ||
+      (v.scheduled_date === today && v.status === 'DONE'),
   )
   const upcoming = items.filter((v) => v.scheduled_date === tomorrow)
   if (due.length === 0 && upcoming.length === 0 && medicines.length === 0) return null
 
   return (
-    <section className="card stack" aria-labelledby="today-title">
+    <Card stack aria-labelledby="today-title">
       <h2 id="today-title" style={{ margin: 0 }}>
         Hari ini
       </h2>
       {medicines.length > 0 && (
         <>
-          <strong>Pemberian obat</strong>
+          <div className="row">
+            <Pill size={20} aria-hidden />
+            <strong>Pemberian obat</strong>
+          </div>
           <ul className="item-list">
             {medicines.map((t) => (
-              <li key={t.id} className="stack">
+              <li key={t.id} className="stack stack--tight">
                 <strong>
                   {t.house_name} · {t.medicine_name}
                 </strong>
@@ -113,7 +131,10 @@ export default function TodayPanel() {
       )}
       {due.length > 0 && (
         <>
-          <strong>Vaksinasi</strong>
+          <div className="row">
+            <Syringe size={20} aria-hidden />
+            <strong>Vaksinasi</strong>
+          </div>
           <ul className="item-list">
             {due.map((item) => (
               <VaccinationItem key={item.id} item={item} />
@@ -126,6 +147,6 @@ export default function TodayPanel() {
           Besok: {upcoming.map((v) => `${v.vaccine_name} (${v.house_name})`).join(', ')}
         </p>
       )}
-    </section>
+    </Card>
   )
 }

@@ -1,0 +1,105 @@
+/* Design system tokens (PRD section 7). Light theme, high contrast, outdoor-readable. */
+
+:root {
+  /* Brand & semantic colours (WCAG 2.2 AA >= 4.5:1) */
+  --color-primary: #15803d;
+  --color-primary-hover: #166534;
+  --color-primary-dark: #14532d;
+  --color-primary-soft: #dcfce7;
+  --color-on-primary: #ffffff;
+
+  --color-bg: #f6f7f4;
+  --color-surface: #ffffff;
+  --color-surface-subtle: #eff2ed;
+  --color-border: #cdd7c8;
+  --color-border-strong: #94a3b8;
+
+  --color-text: #111827;
+  --color-text-muted: #4b5563;
+  --color-heading: #14532d;
+
+  --color-success: #166534;
+  --color-success-bg: #f0fdf4;
+  --color-success-border: #86efac;
+
+  --color-warning: #92400e;
+  --color-warning-bg: #fffbeb;
+  --color-warning-border: #f59e0b;
+
+  --color-danger: #b91c1c;
+  --color-danger-bg: #fef2f2;
+  --color-danger-border: #fca5a5;
+
+  --color-info: #1e40af;
+  --color-info-bg: #eff6ff;
+  --color-info-border: #93c5fd;
+
+  --color-focus: #b45309;
+
+  /* Spacing scale */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  /* Radii & elevation */
+  --radius-sm: 10px;
+  --radius-control: 12px;
+  --radius-card: 16px;
+  --radius-pill: 999px;
+  --shadow-card: 0 2px 10px rgba(17, 24, 39, 0.06);
+  --shadow-sheet: 0 -4px 24px rgba(17, 24, 39, 0.16);
+
+  /* Typography (bundled Plus Jakarta Sans, no CDN) */
+  --font-family: 'Plus Jakarta Sans Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-size-base: 18px;
+  --font-size-sm: 16px;
+  --font-size-lg: 20px;
+  --font-size-h1: 26px;
+  --font-size-h2: 21px;
+  --font-size-h3: 19px;
+  --font-size-num: 28px;
+  --line-height: 1.55;
+
+  /* Touch targets (wet/dirty hands outdoors) */
+  --tap-min: 48px;
+  --tap-primary: 56px;
+  --target-gap: 12px;
+
+  /* Layout metrics */
+  --topbar-height: 64px;
+  --bottomnav-height: 72px;
+  --sidenav-width: 248px;
+
+  /* Backwards-compatible aliases */
+  --color-background: var(--color-bg);
+  --color-foreground: var(--color-heading);
+  --color-card: var(--color-surface);
+  --color-muted: var(--color-surface-subtle);
+  --color-muted-foreground: var(--color-text-muted);
+  --color-accent: var(--color-focus);
+  --radius: var(--radius-card);
+  --tap: var(--tap-min);
+}
+
+/* Text size user preference (PRD §7.2) */
+html[data-text-size='large'] {
+  --font-size-base: 20px;
+  --font-size-sm: 18px;
+  --font-size-lg: 22px;
+  --font-size-h1: 28px;
+  --font-size-h2: 23px;
+  --font-size-num: 30px;
+}
+
+html[data-text-size='xlarge'] {
+  --font-size-base: 22px;
+  --font-size-sm: 19px;
+  --font-size-lg: 24px;
+  --font-size-h1: 30px;
+  --font-size-h2: 25px;
+  --font-size-num: 32px;
+}

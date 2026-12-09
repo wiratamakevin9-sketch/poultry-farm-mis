@@ -1,7 +1,16 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import SalesPage from './SalesPage'
+
+function renderSales() {
+  return render(
+    <MemoryRouter>
+      <SalesPage />
+    </MemoryRouter>,
+  )
+}
 
 const apiMock = vi.hoisted(() => vi.fn())
 vi.mock('../../api/client', async (importOriginal) => ({
@@ -36,7 +45,7 @@ async function fill(user: ReturnType<typeof userEvent.setup>) {
 
 describe('SalesPage', () => {
   it('offers only sellable grades, with their stock', async () => {
-    render(<SalesPage />)
+    renderSales()
     const options = await screen.findAllByRole('option', { name: /stok/ })
     expect(options.map((o) => o.textContent)).toEqual([
       'Telur bagus (stok 1.000 butir)',
@@ -47,7 +56,7 @@ describe('SalesPage', () => {
 
   it('estimates eggs from the weight and shows the total', async () => {
     const user = userEvent.setup()
-    render(<SalesPage />)
+    renderSales()
     await fill(user)
     expect(screen.getByText('Perkiraan 500 butir (62 g per butir).')).toBeInTheDocument()
     expect(screen.getByTestId('sale-total')).toHaveTextContent('852.500')
@@ -55,7 +64,7 @@ describe('SalesPage', () => {
 
   it('blocks selling more than the stock', async () => {
     const user = userEvent.setup()
-    render(<SalesPage />)
+    renderSales()
     await fill(user)
     await user.selectOptions(screen.getByLabelText('Jenis telur'), 'CRACKED')
     expect(screen.getByText('Stok telur retak hanya 30 butir.')).toBeInTheDocument()
@@ -64,7 +73,7 @@ describe('SalesPage', () => {
 
   it('sends the sale', async () => {
     const user = userEvent.setup()
-    render(<SalesPage />)
+    renderSales()
     await fill(user)
     await user.click(screen.getByRole('button', { name: 'Simpan penjualan' }))
     await waitFor(() =>

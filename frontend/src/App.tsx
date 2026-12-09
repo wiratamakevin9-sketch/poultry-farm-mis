@@ -1,25 +1,34 @@
+import {
+  Calendar,
+  ClipboardList,
+  HeartPulse,
+  Home,
+  LayoutGrid,
+  Package,
+  ShoppingBag,
+} from 'lucide-react'
 import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import type { SessionUser } from './auth/storage'
 import { useSession } from './auth/useSession'
 import Layout from './components/Layout'
+import { Skeleton, type NavItem } from './components/ui'
 import LoginPage from './pages/LoginPage'
 import HousesPage from './pages/owner/HousesPage'
 import MorePage from './pages/owner/MorePage'
+import OwnerConflictsPage from './pages/owner/OwnerConflictsPage'
 import OwnerHealthDetail from './pages/owner/OwnerHealthDetail'
 import OwnerHealthPage from './pages/owner/OwnerHealthPage'
-import OwnerConflictsPage from './pages/owner/OwnerConflictsPage'
 import RecordsPage from './pages/owner/RecordsPage'
 import SalesPage from './pages/owner/SalesPage'
 import SchedulePage from './pages/owner/SchedulePage'
 import StockPage from './pages/owner/StockPage'
 import UsersPage from './pages/owner/UsersPage'
 import { useNewHealthCount } from './pages/owner/useNewHealthCount'
+import WorkerApp from './pages/worker/WorkerApp'
 
 // Charts (Recharts) are only for the owner; workers' phones never load this chunk.
 const DashboardPage = lazy(() => import('./pages/owner/DashboardPage'))
-import WorkerApp from './pages/worker/WorkerApp'
-
 
 export default function App() {
   const session = useSession()
@@ -32,30 +41,44 @@ export default function App() {
 
 function OwnerApp({ user }: { user: SessionUser }) {
   const newHealth = useNewHealthCount()
-  const links = [
-    { to: '/pemilik/dashboard', label: 'Dashboard' },
-    { to: '/pemilik/catatan', label: 'Catatan' },
+
+  // Phone bottom nav: 5 tabs (PRD §7.3)
+  const bottomItems: NavItem[] = [
+    { to: '/pemilik/dashboard', label: 'Beranda', icon: <Home size={24} aria-hidden /> },
+    { to: '/pemilik/catatan', label: 'Catatan', icon: <ClipboardList size={24} aria-hidden /> },
     {
       to: '/pemilik/kesehatan',
-      label: (
-        <>
-          Kesehatan
-          {newHealth > 0 && <span className="nav-badge">Baru {newHealth}</span>}
-        </>
-      ),
+      label: 'Kesehatan',
+      icon: <HeartPulse size={24} aria-hidden />,
+      badge: newHealth,
     },
-    { to: '/pemilik/jadwal', label: 'Jadwal' },
-    { to: '/pemilik/penjualan', label: 'Penjualan' },
-    { to: '/pemilik/stok', label: 'Stok' },
-    { to: '/pemilik/lainnya', label: 'Lainnya' },
+    { to: '/pemilik/stok', label: 'Stok & Jual', icon: <Package size={24} aria-hidden /> },
+    { to: '/pemilik/lainnya', label: 'Lainnya', icon: <LayoutGrid size={24} aria-hidden /> },
   ]
+
+  // Desktop side nav (>= 768px): same entries + direct shortcuts
+  const sideItems: NavItem[] = [
+    { to: '/pemilik/dashboard', label: 'Beranda', icon: <Home size={22} aria-hidden /> },
+    { to: '/pemilik/catatan', label: 'Catatan harian', icon: <ClipboardList size={22} aria-hidden /> },
+    {
+      to: '/pemilik/kesehatan',
+      label: 'Kesehatan',
+      icon: <HeartPulse size={22} aria-hidden />,
+      badge: newHealth,
+    },
+    { to: '/pemilik/stok', label: 'Stok', icon: <Package size={22} aria-hidden /> },
+    { to: '/pemilik/penjualan', label: 'Penjualan', icon: <ShoppingBag size={22} aria-hidden /> },
+    { to: '/pemilik/jadwal', label: 'Jadwal & Obat', icon: <Calendar size={22} aria-hidden /> },
+    { to: '/pemilik/lainnya', label: 'Lainnya', icon: <LayoutGrid size={22} aria-hidden /> },
+  ]
+
   return (
-    <Layout user={user} links={links}>
+    <Layout user={user} bottomItems={bottomItems} sideItems={sideItems}>
       <Routes>
         <Route
           path="/pemilik/dashboard"
           element={
-            <Suspense fallback={<p className="muted">Memuat dashboard…</p>}>
+            <Suspense fallback={<Skeleton lines={4} />}>
               <DashboardPage />
             </Suspense>
           }

@@ -1,16 +1,18 @@
 import { useLiveQuery } from 'dexie-react-hooks'
+import { Save } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import NumberField from '../../components/NumberField'
 import PhotoPicker from '../../components/PhotoPicker'
 import PhotoThumb from '../../components/PhotoThumb'
+import { Banner, Button, Card, PageHeader, Select } from '../../components/ui'
 import { saveObservation } from '../../db/observations'
 import type { CompressedPhoto } from '../../lib/image'
 import { SYMPTOMS } from '../../lib/symptoms'
 import { MAX_HEALTH_PHOTOS, validateObservation } from '../../lib/validation'
 import { useWorker } from '../../sync/WorkerContext'
 
-/** UC14: what the worker sees in a house, with photos. Works offline. */
+/** Symptom report with photos. Works offline. */
 export default function HealthForm() {
   const { db, sync } = useWorker()
   const navigate = useNavigate()
@@ -66,31 +68,28 @@ export default function HealthForm() {
 
   return (
     <form className="stack" onSubmit={submit} noValidate>
-      <div>
-        <Link className="tap-link" to="/kesehatan">
-          ← Kembali
-        </Link>
-        <h1 style={{ marginTop: 8 }}>Laporkan kesehatan ayam</h1>
-        <p className="muted" style={{ margin: 0 }}>
-          Catat apa yang Anda lihat. Pemilik akan meneruskannya ke dokter hewan.
-        </p>
-      </div>
+      <PageHeader
+        title="Laporkan kesehatan ayam"
+        subtitle="Catat apa yang Anda lihat. Pemilik akan meneruskannya ke dokter hewan."
+        backTo="/kesehatan"
+      />
 
-      <section className="card stack">
-        <label htmlFor="house">
-          Kandang
-          <select id="house" value={houseId} onChange={(e) => setHouseId(e.target.value)}
-            aria-invalid={houseError ? 'true' : 'false'}>
-            <option value="">Pilih kandang…</option>
-            {houses?.map((h) => (
-              <option key={h.id} value={h.id}>
-                {h.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        {houseError && <span className="field-error">{houseError}</span>}
-      </section>
+      <Card stack>
+        <Select
+          id="house"
+          label="Kandang"
+          value={houseId}
+          onChange={(e) => setHouseId(e.target.value)}
+          error={houseError}
+        >
+          <option value="">Pilih kandang…</option>
+          {houses?.map((h) => (
+            <option key={h.id} value={h.id}>
+              {h.name}
+            </option>
+          ))}
+        </Select>
+      </Card>
 
       <fieldset className="card stack">
         <legend>Gejala yang terlihat</legend>
@@ -106,30 +105,53 @@ export default function HealthForm() {
           </span>
           <input id="other" value={other} maxLength={500} onChange={(e) => setOther(e.target.value)} />
         </label>
-        {show('symptoms') && <span className="field-error">{show('symptoms')}</span>}
+        {show('symptoms') && (
+          <span className="field-error" role="alert">
+            {show('symptoms')}
+          </span>
+        )}
       </fieldset>
 
-      <section className="card stack">
-        <NumberField id="affected" label="Perkiraan ayam yang terkena" unit="ekor" optional
-          value={affected} onChange={setAffected} error={show('affected_count')} />
+      <Card stack>
+        <NumberField
+          id="affected"
+          label="Perkiraan ayam yang terkena"
+          unit="ekor"
+          optional
+          value={affected}
+          onChange={setAffected}
+          error={show('affected_count')}
+        />
         <label htmlFor="health-notes">
           <span>
             Catatan <span className="muted">– opsional</span>
           </span>
-          <textarea id="health-notes" rows={3} maxLength={1000} value={notes}
+          <textarea
+            id="health-notes"
+            rows={3}
+            maxLength={1000}
+            value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            placeholder="Contoh: sejak pagi, di sudut utara kandang" />
+            placeholder="Contoh: sejak pagi, di sudut utara kandang"
+          />
         </label>
-      </section>
+      </Card>
 
-      <section className="card stack" aria-labelledby="health-photos">
+      <Card stack aria-labelledby="health-photos">
         <h2 id="health-photos" style={{ margin: 0 }}>
           Foto ayam (1–{MAX_HEALTH_PHOTOS})
         </h2>
         {photos.map((p, i) => (
           <PhotoThumb
             key={p.key}
-            photo={{ ...p.photo, id: p.key, kind: 'HEALTH', house_id: '', taken_at: '', status: 'pending' }}
+            photo={{
+              ...p.photo,
+              id: p.key,
+              kind: 'HEALTH',
+              house_id: '',
+              taken_at: '',
+              status: 'pending',
+            }}
             caption={`Foto ${i + 1}`}
             unsaved
             onRemove={() => setPhotos((list) => list.filter((x) => x.key !== p.key))}
@@ -143,18 +165,22 @@ export default function HealthForm() {
             }
           />
         )}
-        {show('photos') && <span className="field-error">{show('photos')}</span>}
-      </section>
+        {show('photos') && (
+          <span className="field-error" role="alert">
+            {show('photos')}
+          </span>
+        )}
+      </Card>
 
       {submitted && (houseError || Object.keys(errors).length > 0) && (
-        <div className="alert" role="alert">
+        <Banner tone="error">
           Ada isian yang perlu diperbaiki. Periksa tulisan merah di atas.
-        </div>
+        </Banner>
       )}
       <div className="sticky-actions">
-        <button type="submit" disabled={saving}>
+        <Button type="submit" size="lg" fullWidth icon={<Save size={22} aria-hidden />} disabled={saving}>
           {saving ? 'Menyimpan…' : 'Simpan laporan'}
-        </button>
+        </Button>
       </div>
     </form>
   )

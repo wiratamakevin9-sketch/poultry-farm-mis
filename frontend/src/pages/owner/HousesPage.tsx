@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { api } from '../../api/client'
 import type { House } from '../../api/types'
+import { Badge, Banner, Button, Card, ConfirmSheet, PageHeader } from '../../components/ui'
 import { formatDate, formatNumber } from '../../lib/format'
 
 const EMPTY_FLOCK = { breed: '', placement_date: '', initial_bird_count: '' }
@@ -14,6 +15,7 @@ export default function HousesPage() {
   )
   const [flockFor, setFlockFor] = useState<House | null>(null)
   const [flockForm, setFlockForm] = useState(EMPTY_FLOCK)
+  const [pendingEndFlock, setPendingEndFlock] = useState<House | null>(null)
 
   const load = useCallback(async () => {
     try {
@@ -78,9 +80,10 @@ export default function HousesPage() {
     )
   }
 
-  function endFlock(house: House) {
-    if (!house.active_flock) return
-    if (!window.confirm(`Akhiri flock aktif di ${house.name}? Data lama tetap tersimpan.`)) return
+  function confirmEndFlock() {
+    if (!pendingEndFlock?.active_flock) return
+    const house = pendingEndFlock
+    setPendingEndFlock(null)
     run(
       () =>
         api(`/flocks/${house.active_flock!.id}`, {
@@ -114,16 +117,14 @@ export default function HousesPage() {
   }
 
   return (
-    <>
-      <h1>Kandang &amp; Flock</h1>
+    <div className="stack">
+      <PageHeader title="Kandang & Flock" backTo="/pemilik/lainnya" />
       {message && (
-        <div className={`alert ${message.kind === 'success' ? 'success' : ''}`} role="status">
-          {message.text}
-        </div>
+        <Banner tone={message.kind === 'success' ? 'success' : 'error'}>{message.text}</Banner>
       )}
 
       {houses.map((house) => (
-        <section className="card stack" key={house.id}>
+        <Card stack key={house.id}>
           {editing?.id === house.id ? (
             <form className="stack" onSubmit={saveHouse}>
               <label>
@@ -146,29 +147,29 @@ export default function HousesPage() {
                 />
               </label>
               <div className="row">
-                <button type="submit">Simpan</button>
-                <button type="button" className="secondary" onClick={() => setEditing(null)}>
+                <Button type="submit">Simpan</Button>
+                <Button type="button" variant="secondary" onClick={() => setEditing(null)}>
                   Batal
-                </button>
+                </Button>
               </div>
             </form>
           ) : (
-            <div className="row" style={{ justifyContent: 'space-between' }}>
+            <div className="row row--between">
               <div>
                 <h2 style={{ marginBottom: 0 }}>{house.name}</h2>
                 <span className="muted">Kapasitas {formatNumber(house.capacity)} ekor</span>
               </div>
-              <span className={`badge ${house.is_active ? 'ok' : 'bad'}`}>
+              <Badge tone={house.is_active ? 'ok' : 'bad'}>
                 {house.is_active ? 'Aktif' : 'Nonaktif'}
-              </span>
+              </Badge>
             </div>
           )}
 
           {house.withdrawal_until && (
-            <div className="alert warning">
+            <Banner tone="warning">
               Masa henti obat: telur kandang ini tidak boleh dijual sampai{' '}
               {formatDate(house.withdrawal_until)}.
-            </div>
+            </Banner>
           )}
           {house.active_flock ? (
             <div className="muted">
@@ -178,35 +179,31 @@ export default function HousesPage() {
               <strong>{formatNumber(house.active_flock.live_birds)} ekor</strong>
             </div>
           ) : (
-            <div className="alert warning">Belum ada flock aktif. Pekerja belum bisa mencatat.</div>
+            <Banner tone="warning">Belum ada flock aktif. Pekerja belum bisa mencatat.</Banner>
           )}
 
           <div className="row">
-            <button
-              className="small secondary"
+            <Button
+              variant="secondary"
               onClick={() =>
                 setEditing({ id: house.id, name: house.name, capacity: String(house.capacity) })
               }
             >
               Ubah kandang
-            </button>
+            </Button>
             {house.active_flock ? (
-              <button className="small secondary" onClick={() => endFlock(house)}>
+              <Button variant="secondary" onClick={() => setPendingEndFlock(house)}>
                 Akhiri flock
-              </button>
+              </Button>
             ) : (
-              house.is_active && (
-                <button className="small" onClick={() => setFlockFor(house)}>
-                  Tambah flock
-                </button>
-              )
+              house.is_active && <Button onClick={() => setFlockFor(house)}>Tambah flock</Button>
             )}
-            <button
-              className={`small ${house.is_active ? 'danger' : 'secondary'}`}
+            <Button
+              variant={house.is_active ? 'danger' : 'secondary'}
               onClick={() => toggleHouse(house)}
             >
               {house.is_active ? 'Nonaktifkan' : 'Aktifkan'}
-            </button>
+            </Button>
           </div>
 
           {flockFor?.id === house.id && (
@@ -243,39 +240,57 @@ export default function HousesPage() {
                 />
               </label>
               <div className="row">
-                <button type="submit">Simpan flock</button>
-                <button type="button" className="secondary" onClick={() => setFlockFor(null)}>
+                <Button type="submit">Simpan flock</Button>
+                <Button type="button" variant="secondary" onClick={() => setFlockFor(null)}>
                   Batal
-                </button>
+                </Button>
               </div>
             </form>
           )}
-        </section>
+        </Card>
       ))}
 
-      <form className="card stack" onSubmit={createHouse}>
-        <h2>Tambah kandang</h2>
-        <label>
-          Nama kandang
-          <input
-            value={newHouse.name}
-            onChange={(e) => setNewHouse({ ...newHouse, name: e.target.value })}
-            required
-          />
-        </label>
-        <label>
-          Kapasitas (ekor)
-          <input
-            type="number"
-            inputMode="numeric"
-            min={1}
-            value={newHouse.capacity}
-            onChange={(e) => setNewHouse({ ...newHouse, capacity: e.target.value })}
-            required
-          />
-        </label>
-        <button type="submit">Tambah kandang</button>
-      </form>
-    </>
+      <Card>
+        <form className="stack" onSubmit={createHouse}>
+          <h2>Tambah kandang</h2>
+          <label>
+            Nama kandang
+            <input
+              value={newHouse.name}
+              onChange={(e) => setNewHouse({ ...newHouse, name: e.target.value })}
+              required
+            />
+          </label>
+          <label>
+            Kapasitas (ekor)
+            <input
+              type="number"
+              inputMode="numeric"
+              min={1}
+              value={newHouse.capacity}
+              onChange={(e) => setNewHouse({ ...newHouse, capacity: e.target.value })}
+              required
+            />
+          </label>
+          <Button type="submit" size="lg" fullWidth>
+            Tambah kandang
+          </Button>
+        </form>
+      </Card>
+
+      <ConfirmSheet
+        open={pendingEndFlock !== null}
+        title="Akhiri flock aktif?"
+        message={
+          pendingEndFlock
+            ? `Akhiri flock aktif di ${pendingEndFlock.name}? Data lama tetap tersimpan.`
+            : ''
+        }
+        confirmLabel="Ya, akhiri"
+        danger
+        onConfirm={confirmEndFlock}
+        onCancel={() => setPendingEndFlock(null)}
+      />
+    </div>
   )
 }

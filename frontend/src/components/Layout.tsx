@@ -1,46 +1,61 @@
-import type { ReactNode } from 'react'
-import { NavLink } from 'react-router-dom'
+import { useEffect, useState, type ReactNode } from 'react'
 import { saveSession, type SessionUser } from '../auth/storage'
+import { BottomNav, SideNav, TopBar, type NavItem } from './ui'
+
+function useIsDesktop(): boolean {
+  const get = () =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(min-width: 768px)').matches
+      : false
+  const [desktop, setDesktop] = useState(get)
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
+    const mq = window.matchMedia('(min-width: 768px)')
+    const onChange = (e: MediaQueryListEvent) => setDesktop(e.matches)
+    setDesktop(mq.matches)
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [])
+  return desktop
+}
 
 interface Props {
   user: SessionUser
-  links: { to: string; label: ReactNode }[]
+  farmName?: string
+  bottomItems?: NavItem[]
+  sideItems?: NavItem[]
   status?: ReactNode
   logoutWarning?: string
   children: ReactNode
 }
 
-export default function Layout({ user, links, status, logoutWarning, children }: Props) {
-  function logout() {
-    const message = logoutWarning ? `${logoutWarning}\n\nKeluar dari aplikasi?` : 'Keluar dari aplikasi?'
-    if (window.confirm(message)) saveSession(null)
-  }
+export default function Layout({
+  user,
+  farmName,
+  bottomItems = [],
+  sideItems = [],
+  status,
+  logoutWarning,
+  children,
+}: Props) {
+  const isDesktop = useIsDesktop()
+  const showSide = isDesktop && sideItems.length > 0
+  const showBottom = !showSide && bottomItems.length > 0
 
   return (
-    <>
-      {/* Workers need the sync status visible at all times; the owner's menu can scroll away. */}
-      <header className={`app-header ${status ? 'app-header--sticky' : ''}`}>
-        <div className="app-header__row">
-          <span>
-            <span className="app-header__title">Beneng Bahagia</span>
-            <span className="app-header__user"> · {user.full_name}</span>
-          </span>
-          <button className="small secondary" onClick={logout}>
-            Keluar
-          </button>
-        </div>
-        {status && <div className="app-header__row">{status}</div>}
-        {links.length > 1 && (
-          <nav className="app-nav" aria-label="Menu utama">
-            {links.map((link) => (
-              <NavLink key={link.to} to={link.to}>
-                {link.label}
-              </NavLink>
-            ))}
-          </nav>
-        )}
-      </header>
-      <main className="page">{children}</main>
-    </>
+    <div className={`app-shell ${showSide ? 'app-shell--with-side' : ''}`}>
+      <TopBar
+        user={user}
+        farmName={farmName}
+        status={status}
+        logoutWarning={logoutWarning}
+        onLogout={() => saveSession(null)}
+      />
+      <div className="app-body">
+        {showSide && <SideNav items={sideItems} />}
+        <main className="page">{children}</main>
+      </div>
+      {showBottom && <BottomNav items={bottomItems} />}
+    </div>
   )
 }

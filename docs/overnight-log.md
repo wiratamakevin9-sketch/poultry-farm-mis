@@ -75,3 +75,27 @@ Verified attached image (`System functionality: 14 use cases`, BIT304 Interim Pr
 - Real Open-Meteo network calls in automated tests (mocked in tests).
 - Real Android phone testing & HTTPS installation (no physical phone/VPS available overnight).
 - Usability / SUS testing with real farm workers and owner.
+
+---
+
+## Phase U: Full UI/UX Redesign (PRD §7)
+- **Completed:** 2026-12-10 01:06 WITA
+- **What was built:**
+  - Before screenshots saved in `docs/ui/before/` (`login`, `worker-home`, `daily-record`, `owner-dashboard` at 360, 768, 1280 px).
+  - Design system tokens in `frontend/src/styles/tokens.css` (brand green `#15803d`, warm off-white `#f6f7f4`, 16px card radius, 18px base font, 28px number inputs, >=48px targets, 56px primary buttons, WCAG 2.2 AA contrast, `prefers-reduced-motion`).
+  - Self-hosted variable font (`@fontsource-variable/plus-jakarta-sans`, precached via Workbox `woff2` glob) and bundled `lucide-react` icons — zero CDN dependencies.
+  - Shared UI component library in `frontend/src/components/ui/`: `Button`/`LinkButton`, `Card`, `Field`, `NumberInput`, `Select`, `Badge`/`StatusChip`, `Banner`, `TopBar`, `BottomNav`, `SideNav`, `Stepper`, `EmptyState`, `ConfirmSheet`, `Toast`, `Skeleton`, `PageHeader`, plus updated `PhotoPicker` and `SyncStatus` ("Online" / "Tidak ada sinyal", "Kirim data").
+  - Redesigned all screens: Login (with show/hide password), Worker Home (greeting, TodayPanel, action tiles, house cards), 3-step `RecordForm` wizard (Telur → Pakan & air → Ayam + live preview + big success screen "Tersimpan di HP. Akan dikirim saat ada sinyal."), Worker Health/Conflicts/Biosecurity placeholder, Owner Dashboard (Perlu perhatian cards first, 4 KPI tiles with plain Indonesian labels & arrows, charts, table view, CSV/PDF export), Records (cards on phone + collapsible Saring filter, table on >=768px), Health Inbox & Detail, Stock & Sales (with sub-tabs), Schedule & Treatments, Houses & Flocks, Users, Conflicts, More.
+  - Navigation: 4-tab worker `BottomNav` (Beranda, Catat, Lapor Ayam, Biosekuriti); 5-tab owner `BottomNav` on phones (Beranda, Catatan, Kesehatan + Baru badge, Stok & Jual, Lainnya) switching to persistent `SideNav` at >=768px.
+  - Text size setting (`Normal`, `Besar`, `Sangat besar`) in profile menu (`localStorage` key `poultry.textSize`).
+  - After screenshots saved in `docs/ui/after/` (360, 768, 1280 px).
+  - Usability test script written in `docs/ui/usability-script.md` (5 tasks per PRD §7.8).
+- **Decisions without asking:**
+  - Chose `@fontsource-variable/plus-jakarta-sans` + `lucide-react` as the bundled offline font and icon set.
+  - Used a responsive `matchMedia('(min-width: 768px)')` switch between `BottomNav` and `SideNav` for the owner so DOM/ARIA landmarks stay unambiguous and lightweight.
+  - Added a temporary `/biosekuriti` worker screen showing `TodayPanel` + placeholder until Phase 3 adds full biosecurity recording.
+  - Replaced all `window.confirm` dialogs with accessible `ConfirmSheet`.
+- **Test results:**
+  - Backend (`uv run pytest`): **157 passed, 0 failed, 0 skipped**
+  - Frontend (`npm test`): **81 passed, 0 failed, 0 skipped** (15 test files)
+  - E2E (`npm run test:e2e`): **12 passed, 0 failed, 0 skipped** (9 existing + 3 new Phase U tests: 360/768/1280 overflow, axe-core 0 serious/critical violations, offline bundled fonts/icons & text size scaling; worker touch targets >= 48px at 360px).

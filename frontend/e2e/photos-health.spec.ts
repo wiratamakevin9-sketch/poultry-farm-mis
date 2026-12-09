@@ -54,16 +54,20 @@ test('tray photos taken offline reach the server once, with their counts', async
     ['Telur retak', '18'],
     ['Telur kotor', '9'],
     ['Telur afkir', '3'],
-    ['Pakan', '545'],
-    ['Ayam mati', '0'],
-    ['Ayam afkir', '0'],
   ]) {
     await field(label).fill(value)
   }
   await page.getByLabel('Foto sisa tray telur bagus').setInputFiles(PHOTO)
   await page.getByLabel('Foto tray telur retak').setInputFiles(PHOTO)
   await expect(page.locator('.photo-thumb img')).toHaveCount(2)
+  await page.getByRole('button', { name: 'Lanjut ke Pakan' }).click()
+  await field('Pakan').fill('545')
+  await page.getByRole('button', { name: 'Lanjut ke Ayam' }).click()
+  await field('Ayam mati').fill('0')
+  await field('Ayam afkir').fill('0')
   await page.getByRole('button', { name: 'Simpan' }).click()
+  await expect(page.getByText('Tersimpan di HP. Akan dikirim saat ada sinyal.')).toBeVisible()
+  await page.getByRole('button', { name: 'Kembali ke Beranda' }).click()
 
   await expect(syncStatus(page)).toContainText('1 data menunggu dikirim')
   await expect(syncStatus(page)).toContainText('2 foto menunggu')
@@ -72,8 +76,8 @@ test('tray photos taken offline reach the server once, with their counts', async
   await expect(syncStatus(page)).toContainText('Semua data terkirim', { timeout: 20_000 })
   await expect(syncStatus(page)).not.toContainText('foto menunggu', { timeout: 20_000 })
   // Syncing again must not upload the photos a second time.
-  await page.getByRole('button', { name: 'Sinkronkan' }).click()
-  await expect(page.getByRole('button', { name: 'Sinkronkan' })).toBeEnabled()
+  await page.getByRole('button', { name: 'Kirim data' }).click()
+  await expect(page.getByRole('button', { name: 'Kirim data' })).toBeEnabled()
 
   const headers = { Authorization: `Bearer ${await ownerToken(request)}` }
   const houses = await (await request.get(`${API_URL}/api/houses`, { headers })).json()
@@ -108,7 +112,7 @@ test('a health report made offline reaches the owner, who shares it as a PDF', a
   await login(page, 'pekerja2', 'pekerja123')
   await expect(page.getByRole('button', { name: /Kandang 1/ })).toBeVisible()
   await goOffline(page)
-  await page.getByRole('link', { name: /Kesehatan ayam/ }).click()
+  await page.getByRole('link', { name: 'Lapor ayam sakit' }).click()
   await page.getByRole('link', { name: 'Laporkan kesehatan ayam' }).click()
   await page.getByLabel('Kandang').selectOption({ label: 'Kandang 4' })
   await page.getByLabel('Lesu').check()
@@ -126,12 +130,12 @@ test('a health report made offline reaches the owner, who shares it as a PDF', a
   // Owner: badge, open the report, download the PDF, mark it forwarded.
   await page.evaluate(() => localStorage.clear())
   await login(page, 'pemilik', 'pemilik123')
-  await expect(page.locator('.nav-badge')).toHaveText('Baru 1')
+  await expect(page.locator('.bottomnav__badge')).toHaveText('Baru 1')
   await page.getByRole('link', { name: /Kesehatan/ }).click()
   await page.getByRole('link', { name: /Kandang 4/ }).click()
   await expect(page.getByText('Ngorok atau sesak napas')).toBeVisible()
   await expect(page.locator('.photo-full')).toHaveCount(1)
-  await expect(page.locator('.nav-badge')).toHaveCount(0) // opened = seen
+  await expect(page.locator('.bottomnav__badge')).toHaveCount(0) // opened = seen
 
   // On a computer the share button downloads the PDF.
   const [download] = await Promise.all([
@@ -163,7 +167,7 @@ test('a health report made offline reaches the owner, who shares it as a PDF', a
   // The worker sees the vet's advice.
   await page.evaluate(() => localStorage.clear())
   await login(page, 'pekerja2', 'pekerja123')
-  await page.getByRole('link', { name: /Kesehatan ayam/ }).click()
+  await page.getByRole('link', { name: 'Lapor ayam sakit' }).click()
   await expect(page.getByText('Pisahkan ayam yang sakit.')).toBeVisible()
   await expect(page.getByText('Selesai', { exact: true })).toBeVisible()
 })

@@ -91,7 +91,8 @@ test('withheld eggs cannot be sold; sales and feed update the stock', async ({ p
 
   // Owner sells good eggs: 31 kg is about 500 eggs at 62 g.
   await login(page, 'pemilik', 'pemilik123')
-  await page.getByRole('link', { name: 'Penjualan' }).click()
+  await page.getByRole('link', { name: 'Stok & Jual' }).click()
+  await page.getByRole('link', { name: 'Penjualan', exact: true }).click()
   const buyerForm = page.locator('form', { hasText: 'Nama pembeli baru' })
   await buyerForm.getByLabel('Nama pembeli baru').fill('Toko Sari')
   await buyerForm.getByRole('button', { name: 'Tambah pembeli' }).click()
@@ -117,7 +118,7 @@ test('withheld eggs cannot be sold; sales and feed update the stock', async ({ p
   expect(direct.status()).toBe(422)
 
   // Dispose the withheld eggs, buy feed.
-  await page.getByRole('link', { name: 'Stok' }).click()
+  await page.getByRole('link', { name: 'Stok', exact: true }).click()
   const dispose = page.locator('form', { hasText: 'Catat pembuangan telur' })
   await dispose.getByRole('textbox', { name: /^Jumlah/ }).fill(String(after.WITHHELD))
   await dispose.getByRole('button', { name: 'Catat pembuangan' }).click()

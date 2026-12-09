@@ -1,3 +1,4 @@
+import { Camera } from 'lucide-react'
 import { useId, useState, type ChangeEvent } from 'react'
 import { compressPhoto, type CompressedPhoto } from '../lib/image'
 
@@ -30,8 +31,12 @@ export default function PhotoPicker({ label, onPhoto, disabled = false }: Props)
 
   return (
     <div className="field">
-      <label htmlFor={id} className={`button secondary ${disabled || busy ? 'is-disabled' : ''}`}>
-        {busy ? 'Memproses foto…' : label}
+      <label
+        htmlFor={id}
+        className={`button secondary ${disabled || busy ? 'is-disabled' : ''}`}
+      >
+        <Camera size={22} aria-hidden />
+        <span>{busy ? 'Memproses foto…' : label}</span>
       </label>
       <input
         id={id}
@@ -42,7 +47,11 @@ export default function PhotoPicker({ label, onPhoto, disabled = false }: Props)
         onChange={change}
         disabled={disabled || busy}
       />
-      {error && <span className="field-error">{error}</span>}
+      {error && (
+        <span className="field-error" role="alert">
+          {error}
+        </span>
+      )}
     </div>
   )
 }

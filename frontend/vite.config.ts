@@ -31,7 +31,7 @@ export default defineConfig({
       workbox: {
         // Cache the app shell so the app opens with no internet. Data is not cached
         // here: it lives in IndexedDB and moves through the sync engine.
-        globPatterns: ['**/*.{js,css,html,svg,png,webmanifest}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2,webmanifest}'],
         navigateFallback: 'index.html',
         navigateFallbackDenylist: [/^\/api\//],
         cleanupOutdatedCaches: true,

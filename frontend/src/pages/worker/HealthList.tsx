@@ -1,23 +1,37 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Link, useLocation } from 'react-router-dom'
+import { HeartPulse, Plus, Trash2 } from 'lucide-react'
+import { useState } from 'react'
+import { useLocation } from 'react-router-dom'
+import {
+  Badge,
+  Banner,
+  Button,
+  Card,
+  ConfirmSheet,
+  EmptyState,
+  LinkButton,
+  PageHeader,
+  type BadgeTone,
+} from '../../components/ui'
 import type { LocalObservation } from '../../db/db'
 import { removeObservation } from '../../db/observations'
 import { formatDateTime } from '../../lib/format'
 import { STATUS_LABELS, symptomText } from '../../lib/symptoms'
 import { useWorker } from '../../sync/WorkerContext'
 
-function statusOf(o: LocalObservation): { text: string; badge: string } {
-  if (o.sync_status === 'pending') return { text: 'Menunggu dikirim', badge: 'warn' }
-  if (o.sync_status === 'rejected') return { text: 'Ditolak', badge: 'bad' }
+function statusOf(o: LocalObservation): { text: string; tone: BadgeTone } {
+  if (o.sync_status === 'pending') return { text: 'Menunggu dikirim', tone: 'warn' }
+  if (o.sync_status === 'rejected') return { text: 'Ditolak', tone: 'bad' }
   const status = o.status ?? 'NEW'
-  if (status === 'NEW') return { text: 'Terkirim, belum dilihat', badge: '' }
-  return { text: STATUS_LABELS[status], badge: 'ok' }
+  if (status === 'NEW') return { text: 'Terkirim, belum dilihat', tone: 'info' }
+  return { text: STATUS_LABELS[status], tone: 'ok' }
 }
 
 export default function HealthList() {
   const { db, sync } = useWorker()
   const location = useLocation()
   const saved = (location.state as { saved?: boolean } | null)?.saved
+  const [deleteId, setDeleteId] = useState<string | null>(null)
   const houses = useLiveQuery(() => db.houses.toArray(), [db], [])
   const observations = useLiveQuery(
     () => db.observations.orderBy('observed_at').reverse().toArray(),
@@ -26,32 +40,38 @@ export default function HealthList() {
   const houseName = (id: string) => houses.find((h) => h.id === id)?.name ?? 'Kandang'
 
   return (
-    <>
-      <Link className="tap-link" to="/">
-        ← Kembali
-      </Link>
-      <h1 style={{ marginTop: 8 }}>Laporan kesehatan</h1>
+    <div className="stack">
+      <PageHeader title="Laporan kesehatan" backTo="/" />
+
       {saved && (
-        <div className="alert success" role="status" style={{ marginBottom: 12 }}>
+        <Banner tone="success">
           Laporan tersimpan di HP.{' '}
           {sync.online ? 'Sedang dikirim ke pemilik.' : 'Akan dikirim otomatis saat ada sinyal.'}
-        </div>
+        </Banner>
       )}
-      <Link className="button" to="/kesehatan/baru" style={{ marginBottom: 16, display: 'flex' }}>
-        Laporkan kesehatan ayam
-      </Link>
 
-      {observations?.length === 0 && <p className="muted">Belum ada laporan.</p>}
+      <LinkButton to="/kesehatan/baru" size="lg" fullWidth icon={<Plus size={22} aria-hidden />}>
+        Laporkan kesehatan ayam
+      </LinkButton>
+
+      {observations?.length === 0 && (
+        <EmptyState
+          icon={<HeartPulse size={28} aria-hidden />}
+          title="Belum ada laporan kesehatan"
+          description="Jika ada ayam terlihat sakit atau lemas, tekan tombol di atas untuk melapor."
+        />
+      )}
+
       {observations && observations.length > 0 && (
-        <section className="card">
+        <Card>
           <ul className="item-list">
             {observations.map((o) => {
               const status = statusOf(o)
               return (
-                <li key={o.id} className="stack">
-                  <div className="row" style={{ justifyContent: 'space-between' }}>
+                <li key={o.id} className="stack stack--tight">
+                  <div className="row row--between">
                     <strong>{houseName(o.house_id)}</strong>
-                    <span className={`badge ${status.badge}`}>{status.text}</span>
+                    <Badge tone={status.tone}>{status.text}</Badge>
                   </div>
                   <span className="muted">{formatDateTime(o.observed_at)}</span>
                   <span>{symptomText(o.symptoms, o.other_symptoms)}</span>
@@ -59,24 +79,39 @@ export default function HealthList() {
                     <span className="field-error">{Object.values(o.errors).join(' ')}</span>
                   )}
                   {o.vet_advice && (
-                    <div className="alert success">
+                    <Banner tone="success">
                       <strong>Saran dokter hewan:</strong> {o.vet_advice}
-                    </div>
+                    </Banner>
                   )}
                   {o.sync_status !== 'synced' && (
-                    <button className="small danger" style={{ alignSelf: 'flex-start' }}
-                      onClick={() => {
-                        if (window.confirm('Hapus laporan ini dari HP?')) removeObservation(db, o.id)
-                      }}>
+                    <Button
+                      variant="danger"
+                      icon={<Trash2 size={18} aria-hidden />}
+                      style={{ alignSelf: 'flex-start' }}
+                      onClick={() => setDeleteId(o.id)}
+                    >
                       Hapus laporan
-                    </button>
+                    </Button>
                   )}
                 </li>
               )
             })}
           </ul>
-        </section>
+        </Card>
       )}
-    </>
+
+      <ConfirmSheet
+        open={deleteId !== null}
+        title="Hapus laporan ini?"
+        message="Laporan yang belum terkirim ini akan dihapus dari HP Anda."
+        confirmLabel="Ya, hapus"
+        danger
+        onConfirm={() => {
+          if (deleteId) removeObservation(db, deleteId)
+          setDeleteId(null)
+        }}
+        onCancel={() => setDeleteId(null)}
+      />
+    </div>
   )
 }

@@ -16,10 +16,24 @@ async function login(page: Page, username: string, password: string) {
 async function fillRecord(page: Page, house: string, values: Record<string, string>) {
   await page.getByRole('button', { name: new RegExp(house) }).click()
   await expect(page.getByRole('heading', { name: house })).toBeVisible()
-  for (const [label, value] of Object.entries(values)) {
-    await page.getByRole('textbox', { name: new RegExp(`^${label}`) }).fill(value)
+  for (const key of ['Telur bagus', 'Telur retak', 'Telur kotor', 'Telur afkir']) {
+    if (key in values) {
+      await page.getByRole('textbox', { name: new RegExp(`^${key}`) }).fill(values[key])
+    }
+  }
+  await page.getByRole('button', { name: 'Lanjut ke Pakan' }).click()
+  if ('Pakan' in values) {
+    await page.getByRole('textbox', { name: /^Pakan/ }).fill(values['Pakan'])
+  }
+  await page.getByRole('button', { name: 'Lanjut ke Ayam' }).click()
+  for (const key of ['Ayam mati', 'Ayam afkir']) {
+    if (key in values) {
+      await page.getByRole('textbox', { name: new RegExp(`^${key}`) }).fill(values[key])
+    }
   }
   await page.getByRole('button', { name: 'Simpan' }).click()
+  await expect(page.getByText('Tersimpan di HP. Akan dikirim saat ada sinyal.')).toBeVisible()
+  await page.getByRole('button', { name: 'Kembali ke Beranda' }).click()
   await expect(page.getByText(`Data ${house} tersimpan di HP.`)).toBeVisible()
 }
 
@@ -35,7 +49,7 @@ test('records entered offline reach the server exactly once', async ({ page, con
   // 2. Go offline. The app must still open from the cache.
   await context.setOffline(true)
   await page.reload()
-  await expect(page.getByRole('status').getByText('Offline')).toBeVisible()
+  await expect(page.getByRole('status').getByText('Tidak ada sinyal')).toBeVisible()
   await expect(page.getByRole('button', { name: /Kandang 1/ })).toBeVisible()
 
   // 3. Enter two records with no internet.
@@ -79,9 +93,9 @@ test('records entered offline reach the server exactly once', async ({ page, con
   await expect(page.getByText('Semua data terkirim')).toBeVisible({ timeout: 15_000 })
   await expect(page.getByRole('button', { name: /Kandang 1/ })).toContainText('Sudah terkirim')
 
-  // 5. Press "Sinkronkan" again: sending twice must not create duplicates.
-  await page.getByRole('button', { name: 'Sinkronkan' }).click()
-  await expect(page.getByRole('button', { name: 'Sinkronkan' })).toBeEnabled()
+  // 5. Press "Kirim data" again: sending twice must not create duplicates.
+  await page.getByRole('button', { name: 'Kirim data' }).click()
+  await expect(page.getByRole('button', { name: 'Kirim data' })).toBeEnabled()
 
   // 6. Check on the server, as the owner: both records, exactly once each.
   const loginResponse = await request.post(`${API_URL}/api/auth/login`, {
@@ -151,7 +165,7 @@ test('main page opens within 3 seconds on a slow phone after the first visit', a
   expect(elapsed).toBeLessThan(3000)
 })
 
-test('worker screens fit 360 px and every touch target is at least 44 px', async ({ page }) => {
+test('worker screens fit 360 px and every touch target is at least 48 px', async ({ page }) => {
   async function check(screen: string) {
     const problems = await page.evaluate(() => {
       const found: string[] = []
@@ -163,7 +177,7 @@ test('worker screens fit 360 px and every touch target is at least 44 px', async
         if (!el) continue
         const box = el.getBoundingClientRect()
         if (box.width === 0) continue // hidden
-        if (box.height < 44) found.push(`${el.tagName} "${el.textContent?.trim()}" is ${box.height}px`)
+        if (box.height < 48) found.push(`${el.tagName} "${el.textContent?.trim()}" is ${box.height}px`)
       }
       return found
     })
@@ -176,8 +190,8 @@ test('worker screens fit 360 px and every touch target is at least 44 px', async
   await page.getByRole('button', { name: /Kandang 3/ }).click()
   await expect(page.getByRole('heading', { name: 'Kandang 3' })).toBeVisible()
   await check('record form')
-  await page.getByRole('link', { name: '← Kembali' }).click()
-  await page.getByRole('link', { name: /Kesehatan ayam/ }).click()
+  await page.getByRole('link', { name: 'Kembali' }).click()
+  await page.getByRole('link', { name: 'Lapor ayam sakit' }).click()
   await check('health reports')
   await page.getByRole('link', { name: 'Laporkan kesehatan ayam' }).click()
   await check('health form')

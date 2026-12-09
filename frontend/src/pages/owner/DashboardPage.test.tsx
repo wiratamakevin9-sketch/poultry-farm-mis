@@ -72,9 +72,9 @@ describe('DashboardPage', () => {
   it('compares this week with last week fairly', async () => {
     renderPage()
     expect(await screen.findByText('78,0%')).toBeInTheDocument()
-    expect(screen.getByText(/▼ 2,0% dari minggu lalu \(lebih buruk\)/)).toBeInTheDocument()
+    expect(screen.getByText(/2,0% dari minggu lalu \(lebih buruk\)/)).toBeInTheDocument()
     // FCR: lower is better, so a rise is worse.
-    expect(screen.getByText(/▲ 0,06 dari minggu lalu \(lebih buruk\)/)).toBeInTheDocument()
+    expect(screen.getByText(/0,06 dari minggu lalu \(lebih buruk\)/)).toBeInTheDocument()
     // Eggs per day: 7800 / 2 days against 28000 / 7 days.
     expect(screen.getByText('3.900')).toBeInTheDocument()
   })

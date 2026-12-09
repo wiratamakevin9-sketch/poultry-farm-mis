@@ -1,8 +1,10 @@
+import { CheckCircle2, Download, Mail, MessageCircle, Save, Share2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 import { api, apiBlob } from '../../api/client'
 import type { OwnerObservation } from '../../api/types'
 import AuthImage from '../../components/AuthImage'
+import { Badge, Banner, Button, Card, PageHeader, Skeleton } from '../../components/ui'
 import { formatDate, formatDateTime, formatNumber } from '../../lib/format'
 import { downloadBlob, emailLink, sharePdf, whatsappLink } from '../../lib/share'
 import { STATUS_LABELS, SYMPTOMS } from '../../lib/symptoms'
@@ -18,7 +20,6 @@ export default function OwnerHealthDetail() {
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
-    // Opening the report marks it as seen on the server.
     api<OwnerObservation>(`/health-observations/${id}`).then(
       (o) => {
         setObservation(o)
@@ -30,7 +31,7 @@ export default function OwnerHealthDetail() {
   }, [id])
 
   if (!observation) {
-    return message ? <div className="alert">{message.text}</div> : <p className="muted">Memuat…</p>
+    return message ? <Banner tone="error">{message.text}</Banner> : <Skeleton lines={4} />
   }
   const o = observation
   const day = formatDate(o.observed_at.slice(0, 10))
@@ -56,9 +57,16 @@ export default function OwnerHealthDetail() {
     setMessage(null)
     setBusy(true)
     try {
-      const result = await sharePdf(await apiBlob(`/health-observations/${o.id}/pdf`), filename, summary)
+      const result = await sharePdf(
+        await apiBlob(`/health-observations/${o.id}/pdf`),
+        filename,
+        summary,
+      )
       if (result === 'shared') {
-        setMessage({ kind: 'success', text: 'PDF dibagikan. Tandai lewat apa PDF dikirim di bawah.' })
+        setMessage({
+          kind: 'success',
+          text: 'PDF dibagikan. Tandai lewat apa PDF dikirim di bawah.',
+        })
       } else if (result === 'downloaded') {
         setMessage({
           kind: 'success',
@@ -92,30 +100,24 @@ export default function OwnerHealthDetail() {
 
   return (
     <div className="stack">
-      <div>
-        <Link className="tap-link" to="/pemilik/kesehatan">
-          ← Kembali
-        </Link>
-        <h1 style={{ marginTop: 8, marginBottom: 4 }}>
-          {o.house_name} · {day}
-        </h1>
-        <span className="badge">{STATUS_LABELS[o.status]}</span>
-      </div>
+      <PageHeader
+        title={`${o.house_name} · ${day}`}
+        backTo="/pemilik/kesehatan"
+        badge={<Badge tone={o.status === 'CLOSED' ? 'ok' : 'info'}>{STATUS_LABELS[o.status]}</Badge>}
+      />
 
       {message && (
-        <div className={`alert ${message.kind === 'success' ? 'success' : ''}`} role="status">
-          {message.text}
-        </div>
+        <Banner tone={message.kind === 'success' ? 'success' : 'error'}>{message.text}</Banner>
       )}
 
-      <section className="card stack">
+      <Card stack>
         <div className="muted">
           {formatDateTime(o.observed_at)} WITA · dilaporkan oleh {o.created_by_name}
           {o.affected_count !== null && ` · perkiraan ${formatNumber(o.affected_count)} ekor terkena`}
         </div>
         <div>
           <strong>Gejala yang terlihat</strong>
-          <ul style={{ margin: '4px 0 0', paddingLeft: 20 }}>
+          <ul style={{ margin: '6px 0 0', paddingLeft: 22 }}>
             {o.symptoms.map((code) => (
               <li key={code}>{SYMPTOMS[code] ?? code}</li>
             ))}
@@ -128,84 +130,130 @@ export default function OwnerHealthDetail() {
             <p style={{ margin: '4px 0 0' }}>{o.notes}</p>
           </div>
         )}
-        <div className="alert warning">
-          Ini pengamatan pekerja, bukan diagnosis. Keputusan ada pada dokter hewan.
-        </div>
-      </section>
+        <Banner tone="warning">
+          Ini bukan diagnosis. Hubungi dokter hewan untuk pemeriksaan dan saran pengobatan.
+        </Banner>
+      </Card>
 
       {o.photo_ids.length > 0 ? (
-        <section className="card photo-grid" aria-label="Foto">
+        <Card className="photo-grid" aria-label="Foto">
           {o.photo_ids.map((photoId, i) => (
             <AuthImage key={photoId} photoId={photoId} alt={`Foto ${i + 1} ${o.house_name}`} />
           ))}
-        </section>
+        </Card>
       ) : (
         <p className="muted">Foto belum terkirim dari HP pekerja.</p>
       )}
 
-      <section className="card stack">
+      <Card stack>
         <h2 style={{ margin: 0 }}>Teruskan ke dokter hewan</h2>
-        <button disabled={busy} onClick={share}>
+        <Button
+          size="lg"
+          fullWidth
+          icon={<Share2 size={20} aria-hidden />}
+          disabled={busy}
+          onClick={share}
+        >
           Bagikan PDF (WhatsApp / Email)
-        </button>
-        <button className="secondary" disabled={busy}
+        </Button>
+        <Button
+          variant="secondary"
+          fullWidth
+          icon={<Download size={20} aria-hidden />}
+          disabled={busy}
           onClick={() =>
-            run(async () => downloadBlob(await apiBlob(`/health-observations/${o.id}/pdf`), filename), 'PDF diunduh.')
-          }>
+            run(
+              async () =>
+                downloadBlob(await apiBlob(`/health-observations/${o.id}/pdf`), filename),
+              'PDF diunduh.',
+            )
+          }
+        >
           Unduh PDF
-        </button>
+        </Button>
         <div className="row">
-          <a className="button secondary" href={whatsappLink(summary)} target="_blank" rel="noreferrer">
-            Buka WhatsApp Web
+          <a
+            className="button secondary"
+            href={whatsappLink(summary)}
+            target="_blank"
+            rel="noreferrer"
+          >
+            <MessageCircle size={18} aria-hidden />
+            <span>Buka WhatsApp Web</span>
           </a>
-          <a className="button secondary" href={emailLink(`Laporan kesehatan ayam ${o.house_name}`, summary)}>
-            Tulis email
+          <a
+            className="button secondary"
+            href={emailLink(`Laporan kesehatan ayam ${o.house_name}`, summary)}
+          >
+            <Mail size={18} aria-hidden />
+            <span>Tulis email</span>
           </a>
         </div>
         <p className="muted" style={{ margin: 0 }}>
           Di HP, “Bagikan PDF” langsung membuka WhatsApp atau email dengan PDF terlampir. Di
           komputer, unduh PDF lalu lampirkan di WhatsApp Web atau email.
         </p>
-        <div>
+        <div className="stack stack--tight">
           <strong>Sudah dikirim lewat:</strong>
-          <div className="row" style={{ marginTop: 6 }}>
+          <div className="row">
             {(Object.keys(CHANNELS) as (keyof typeof CHANNELS)[]).map((via) => (
-              <button key={via} className="small secondary" disabled={busy} onClick={() => forwarded(via)}>
+              <Button key={via} variant="secondary" disabled={busy} onClick={() => forwarded(via)}>
                 {CHANNELS[via]}
-              </button>
+              </Button>
             ))}
           </div>
           {o.forwarded_at && (
-            <p className="muted" style={{ margin: '6px 0 0' }}>
+            <p className="muted" style={{ margin: 0 }}>
               Dikirim {formatDateTime(o.forwarded_at)} lewat {CHANNELS[o.forwarded_via ?? 'OTHER']}.
             </p>
           )}
         </div>
-      </section>
+      </Card>
 
-      <section className="card stack">
+      <Card stack>
         <label htmlFor="advice">
           Saran dokter hewan
-          <textarea id="advice" rows={3} maxLength={2000} value={advice}
+          <textarea
+            id="advice"
+            rows={3}
+            maxLength={2000}
+            value={advice}
             onChange={(e) => setAdvice(e.target.value)}
-            placeholder="Tulis saran dokter hewan agar pekerja bisa membacanya" />
+            placeholder="Tulis saran dokter hewan agar pekerja bisa membacanya"
+          />
         </label>
-        <button className="secondary" disabled={busy}
-          onClick={() => update({ vet_advice: advice }, 'Saran dokter hewan disimpan.')}>
+        <Button
+          variant="secondary"
+          fullWidth
+          icon={<Save size={20} aria-hidden />}
+          disabled={busy}
+          onClick={() => update({ vet_advice: advice }, 'Saran dokter hewan disimpan.')}
+        >
           Simpan saran
-        </button>
+        </Button>
         {o.status === 'CLOSED' ? (
-          <button className="secondary" disabled={busy}
-            onClick={() => update({ status: 'SEEN' }, 'Laporan dibuka lagi.')}>
+          <Button
+            variant="secondary"
+            fullWidth
+            disabled={busy}
+            onClick={() => update({ status: 'SEEN' }, 'Laporan dibuka lagi.')}
+          >
             Buka lagi
-          </button>
+          </Button>
         ) : (
-          <button disabled={busy}
-            onClick={() => update({ status: 'CLOSED', vet_advice: advice }, 'Laporan ditandai selesai.')}>
+          <Button
+            size="lg"
+            fullWidth
+            icon={<CheckCircle2 size={20} aria-hidden />}
+            disabled={busy}
+            onClick={() =>
+              update({ status: 'CLOSED', vet_advice: advice }, 'Laporan ditandai selesai.')
+            }
+          >
             Tandai selesai
-          </button>
+          </Button>
         )}
-      </section>
+      </Card>
     </div>
   )
 }

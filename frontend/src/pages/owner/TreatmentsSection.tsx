@@ -2,15 +2,16 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { api } from '../../api/client'
 import type { House, Treatment } from '../../api/types'
 import NumberField from '../../components/NumberField'
+import { Badge, Banner, Button, Card, ConfirmSheet, Select, type BadgeTone } from '../../components/ui'
 import { addDays } from '../../lib/farmDate'
 import { formatDate } from '../../lib/format'
 
-const PHASE = {
-  PLANNED: { text: 'Akan datang', badge: '' },
-  GIVING: { text: 'Sedang diberikan', badge: 'warn' },
-  WITHDRAWAL: { text: 'Masa henti obat', badge: 'bad' },
-  FINISHED: { text: 'Selesai', badge: 'ok' },
-} as const
+const PHASE: Record<Treatment['phase'], { text: string; tone: BadgeTone }> = {
+  PLANNED: { text: 'Akan datang', tone: 'info' },
+  GIVING: { text: 'Sedang diberikan', tone: 'warn' },
+  WITHDRAWAL: { text: 'Masa henti obat', tone: 'bad' },
+  FINISHED: { text: 'Selesai', tone: 'ok' },
+}
 
 const EMPTY = {
   house_id: '',
@@ -26,6 +27,7 @@ const EMPTY = {
 export default function TreatmentsSection({ houses }: { houses: House[] }) {
   const [items, setItems] = useState<Treatment[] | null>(null)
   const [form, setForm] = useState(EMPTY)
+  const [pendingDelete, setPendingDelete] = useState<Treatment | null>(null)
   const [message, setMessage] = useState<{ kind: 'success' | 'error'; text: string } | null>(null)
 
   const load = useCallback(async () => {
@@ -60,8 +62,10 @@ export default function TreatmentsSection({ houses }: { houses: House[] }) {
     }
   }
 
-  async function remove(item: Treatment) {
-    if (!window.confirm(`Hapus catatan ${item.medicine_name} di ${item.house_name}?`)) return
+  async function confirmRemove() {
+    if (!pendingDelete) return
+    const item = pendingDelete
+    setPendingDelete(null)
     try {
       await api(`/treatments/${item.id}`, { method: 'DELETE' })
       await load()
@@ -71,19 +75,18 @@ export default function TreatmentsSection({ houses }: { houses: House[] }) {
   }
 
   return (
-    <>
-      <h1 style={{ marginTop: 24 }}>Pengobatan</h1>
-      <p className="muted">
-        Telur dari kandang yang sedang diobati dan dalam masa henti obat tidak boleh dijual.
-      </p>
+    <div className="stack">
+      <div>
+        <h2 style={{ fontSize: 'var(--font-size-h1)', marginBottom: 4 }}>Pengobatan</h2>
+        <p className="muted" style={{ margin: 0 }}>
+          Telur dari kandang yang sedang diobati dan dalam masa henti obat tidak boleh dijual.
+        </p>
+      </div>
       {message && (
-        <div className={`alert ${message.kind === 'success' ? 'success' : ''}`} role="status"
-          style={{ marginBottom: 12 }}>
-          {message.text}
-        </div>
+        <Banner tone={message.kind === 'success' ? 'success' : 'error'}>{message.text}</Banner>
       )}
 
-      <section className="card">
+      <Card>
         {items === null ? (
           <p className="muted">Memuat…</p>
         ) : items.length === 0 ? (
@@ -91,12 +94,12 @@ export default function TreatmentsSection({ houses }: { houses: House[] }) {
         ) : (
           <ul className="item-list">
             {items.map((t) => (
-              <li key={t.id} className="stack">
-                <div className="row" style={{ justifyContent: 'space-between' }}>
+              <li key={t.id} className="stack stack--tight">
+                <div className="row row--between">
                   <strong>
                     {t.house_name} · {t.medicine_name}
                   </strong>
-                  <span className={`badge ${PHASE[t.phase].badge}`}>{PHASE[t.phase].text}</span>
+                  <Badge tone={PHASE[t.phase].tone}>{PHASE[t.phase].text}</Badge>
                 </div>
                 <span className="muted">
                   {formatDate(t.start_date)} – {formatDate(t.end_date)} · masa henti{' '}
@@ -105,62 +108,108 @@ export default function TreatmentsSection({ houses }: { houses: House[] }) {
                 <span>
                   Telur boleh dijual lagi mulai <strong>{formatDate(t.sellable_from)}</strong>
                 </span>
-                <button className="small danger" style={{ alignSelf: 'flex-start' }}
-                  onClick={() => remove(t)}>
+                <Button
+                  variant="danger"
+                  style={{ alignSelf: 'flex-start' }}
+                  onClick={() => setPendingDelete(t)}
+                >
                   Hapus
-                </button>
+                </Button>
               </li>
             ))}
           </ul>
         )}
-      </section>
+      </Card>
 
-      <form className="card stack" onSubmit={submit}>
-        <h2>Catat pengobatan</h2>
-        <label>
-          Kandang
-          <select value={form.house_id} required
-            onChange={(e) => setForm({ ...form, house_id: e.target.value })}>
+      <Card>
+        <form className="stack" onSubmit={submit}>
+          <h2>Catat pengobatan</h2>
+          <Select
+            id="treat-house"
+            label="Kandang"
+            value={form.house_id}
+            required
+            onChange={(e) => setForm({ ...form, house_id: e.target.value })}
+          >
             <option value="">Pilih kandang…</option>
             {houses.map((h) => (
-              <option key={h.id} value={h.id}>{h.name}</option>
+              <option key={h.id} value={h.id}>
+                {h.name}
+              </option>
             ))}
-          </select>
-        </label>
-        <label>
-          Nama obat
-          <input value={form.medicine_name} maxLength={100} required
-            onChange={(e) => setForm({ ...form, medicine_name: e.target.value })} />
-        </label>
-        <label>
-          <span>
-            Dosis / cara pemberian <span className="muted">– opsional</span>
-          </span>
-          <input value={form.dose} maxLength={500} placeholder="Contoh: 1 g per liter air minum"
-            onChange={(e) => setForm({ ...form, dose: e.target.value })} />
-        </label>
-        <div className="grid-2">
+          </Select>
           <label>
-            Mulai
-            <input type="date" value={form.start_date} required
-              onChange={(e) => setForm({ ...form, start_date: e.target.value })} />
+            Nama obat
+            <input
+              value={form.medicine_name}
+              maxLength={100}
+              required
+              onChange={(e) => setForm({ ...form, medicine_name: e.target.value })}
+            />
           </label>
           <label>
-            Selesai
-            <input type="date" value={form.end_date} min={form.start_date} required
-              onChange={(e) => setForm({ ...form, end_date: e.target.value })} />
+            <span>
+              Dosis / cara pemberian <span className="muted">– opsional</span>
+            </span>
+            <input
+              value={form.dose}
+              maxLength={500}
+              placeholder="Contoh: 1 g per liter air minum"
+              onChange={(e) => setForm({ ...form, dose: e.target.value })}
+            />
           </label>
-        </div>
-        <NumberField id="withdrawal" label="Masa henti obat" unit="hari"
-          value={form.withdrawal_days}
-          onChange={(value) => setForm({ ...form, withdrawal_days: value })} />
-        {preview && (
-          <p className="muted" style={{ margin: 0 }}>
-            Telur boleh dijual lagi mulai <strong>{preview}</strong>.
-          </p>
-        )}
-        <button type="submit">Simpan pengobatan</button>
-      </form>
-    </>
+          <div className="grid-2">
+            <label>
+              Mulai
+              <input
+                type="date"
+                value={form.start_date}
+                required
+                onChange={(e) => setForm({ ...form, start_date: e.target.value })}
+              />
+            </label>
+            <label>
+              Selesai
+              <input
+                type="date"
+                value={form.end_date}
+                min={form.start_date}
+                required
+                onChange={(e) => setForm({ ...form, end_date: e.target.value })}
+              />
+            </label>
+          </div>
+          <NumberField
+            id="withdrawal"
+            label="Masa henti obat"
+            unit="hari"
+            value={form.withdrawal_days}
+            onChange={(value) => setForm({ ...form, withdrawal_days: value })}
+          />
+          {preview && (
+            <p className="muted" style={{ margin: 0 }}>
+              Telur boleh dijual lagi mulai <strong>{preview}</strong>.
+            </p>
+          )}
+          <Button type="submit" size="lg" fullWidth>
+            Simpan pengobatan
+          </Button>
+        </form>
+      </Card>
+
+      <ConfirmSheet
+        open={pendingDelete !== null}
+        title="Hapus catatan pengobatan?"
+        message={
+          pendingDelete
+            ? `Hapus catatan ${pendingDelete.medicine_name} di ${pendingDelete.house_name}?`
+            : ''
+        }
+        confirmLabel="Ya, hapus"
+        danger
+        onConfirm={confirmRemove}
+        onCancel={() => setPendingDelete(null)}
+      />
+    </div>
   )
 }

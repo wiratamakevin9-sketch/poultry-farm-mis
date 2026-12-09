@@ -1,7 +1,9 @@
+import { Package, ShoppingBag } from 'lucide-react'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { api } from '../../api/client'
 import type { EggStock, StockMovement } from '../../api/types'
 import NumberField from '../../components/NumberField'
+import { Badge, Banner, Button, Card, LinkButton, Select } from '../../components/ui'
 import { farmDate } from '../../lib/farmDate'
 import { formatDate, formatNumber } from '../../lib/format'
 import { EGG_GRADES, STOCK_ITEMS, type EggGrade } from '../../lib/labels'
@@ -46,7 +48,12 @@ export default function StockPage() {
     event.preventDefault()
     const ok = await post(
       '/stock/eggs/disposals',
-      { disposal_date: farmDate(), grade: dispose.grade, quantity: Number(dispose.quantity), reason: dispose.reason },
+      {
+        disposal_date: farmDate(),
+        grade: dispose.grade,
+        quantity: Number(dispose.quantity),
+        reason: dispose.reason,
+      },
       'Pembuangan telur dicatat.',
     )
     if (ok) setDispose({ ...dispose, quantity: '', reason: '' })
@@ -63,87 +70,133 @@ export default function StockPage() {
   }
 
   return (
-    <>
-      <h1>Stok telur</h1>
-      <p className="muted">
-        Dihitung dari catatan harian, penjualan, pembuangan dan hitung fisik. Berat diperkirakan{' '}
-        {stock?.egg_weight_g ?? 62} g per butir.
-      </p>
+    <div className="stack">
+      <div className="subtabs" role="navigation" aria-label="Stok dan Penjualan">
+        <LinkButton to="/pemilik/stok" variant="primary" icon={<Package size={20} aria-hidden />}>
+          Stok
+        </LinkButton>
+        <LinkButton
+          to="/pemilik/penjualan"
+          variant="secondary"
+          icon={<ShoppingBag size={20} aria-hidden />}
+        >
+          Penjualan
+        </LinkButton>
+      </div>
+
+      <div>
+        <h1 style={{ marginBottom: 4 }}>Stok telur</h1>
+        <p className="muted" style={{ margin: 0 }}>
+          Dihitung dari catatan harian, penjualan, pembuangan dan hitung fisik. Berat diperkirakan{' '}
+          {stock?.egg_weight_g ?? 62} g per butir.
+        </p>
+      </div>
       {message && (
-        <div className={`alert ${message.kind === 'success' ? 'success' : ''}`} role="status"
-          style={{ marginBottom: 12 }}>
-          {message.text}
-        </div>
+        <Banner tone={message.kind === 'success' ? 'success' : 'error'}>{message.text}</Banner>
       )}
 
       <div className="stock-grid">
         {stock?.lines.map((line) => (
-          <section key={line.grade} className={`card stock-card ${line.sellable ? '' : 'stock-card--held'}`}>
+          <Card key={line.grade} className={`stock-card ${line.sellable ? '' : 'stock-card--held'}`}>
             <span className="muted">{EGG_GRADES[line.grade]}</span>
             <strong data-testid={`stock-${line.grade}`}>{formatNumber(line.eggs)} butir</strong>
             <span className="muted">± {formatNumber(line.kg, 1)} kg</span>
-            {!line.sellable && <span className="badge bad">Tidak boleh dijual</span>}
+            {!line.sellable && <Badge tone="bad">Tidak boleh dijual</Badge>}
             {line.eggs < 0 && (
               <span className="field-error">Minus: periksa catatan atau lakukan hitung fisik.</span>
             )}
-          </section>
+          </Card>
         ))}
       </div>
 
-      <form className="card stack" onSubmit={submitDisposal}>
-        <h2>Catat pembuangan telur</h2>
-        <label>
-          Jenis telur
-          <select value={dispose.grade}
-            onChange={(e) => setDispose({ ...dispose, grade: e.target.value as EggGrade })}>
+      <Card>
+        <form className="stack" onSubmit={submitDisposal}>
+          <h2>Catat pembuangan telur</h2>
+          <Select
+            id="dispose-grade"
+            label="Jenis telur"
+            value={dispose.grade}
+            onChange={(e) => setDispose({ ...dispose, grade: e.target.value as EggGrade })}
+          >
             {Object.entries(EGG_GRADES).map(([value, label]) => (
-              <option key={value} value={value}>{label}</option>
+              <option key={value} value={value}>
+                {label}
+              </option>
             ))}
-          </select>
-        </label>
-        <NumberField id="dispose-qty" label="Jumlah" unit="butir" value={dispose.quantity}
-          onChange={(v) => setDispose({ ...dispose, quantity: v })} />
-        <label>
-          <span>
-            Alasan <span className="muted">– opsional</span>
-          </span>
-          <input value={dispose.reason} maxLength={500} placeholder="Contoh: masa henti obat"
-            onChange={(e) => setDispose({ ...dispose, reason: e.target.value })} />
-        </label>
-        <button type="submit" disabled={!/^\d+$/.test(dispose.quantity) || dispose.quantity === '0'}>
-          Catat pembuangan
-        </button>
-      </form>
+          </Select>
+          <NumberField
+            id="dispose-qty"
+            label="Jumlah"
+            unit="butir"
+            value={dispose.quantity}
+            onChange={(v) => setDispose({ ...dispose, quantity: v })}
+          />
+          <label>
+            <span>
+              Alasan <span className="muted">– opsional</span>
+            </span>
+            <input
+              value={dispose.reason}
+              maxLength={500}
+              placeholder="Contoh: masa henti obat"
+              onChange={(e) => setDispose({ ...dispose, reason: e.target.value })}
+            />
+          </label>
+          <Button
+            type="submit"
+            size="lg"
+            fullWidth
+            disabled={!/^\d+$/.test(dispose.quantity) || dispose.quantity === '0'}
+          >
+            Catat pembuangan
+          </Button>
+        </form>
+      </Card>
 
-      <form className="card stack" onSubmit={submitCount}>
-        <h2>Hitung fisik (stok opname)</h2>
-        <p className="muted" style={{ margin: 0 }}>
-          Isi jumlah yang benar-benar ada di gudang. Selisihnya dicatat sebagai penyesuaian.
-        </p>
-        <label>
-          Jenis telur
-          <select value={count.grade}
-            onChange={(e) => setCount({ ...count, grade: e.target.value as EggGrade })}>
+      <Card>
+        <form className="stack" onSubmit={submitCount}>
+          <h2>Hitung fisik (stok opname)</h2>
+          <p className="muted" style={{ margin: 0 }}>
+            Isi jumlah yang benar-benar ada di gudang. Selisihnya dicatat sebagai penyesuaian.
+          </p>
+          <Select
+            id="count-grade"
+            label="Jenis telur"
+            value={count.grade}
+            onChange={(e) => setCount({ ...count, grade: e.target.value as EggGrade })}
+          >
             {Object.entries(EGG_GRADES).map(([value, label]) => (
-              <option key={value} value={value}>{label}</option>
+              <option key={value} value={value}>
+                {label}
+              </option>
             ))}
-          </select>
-        </label>
-        <NumberField id="count-qty" label="Jumlah sebenarnya" unit="butir" value={count.counted}
-          onChange={(v) => setCount({ ...count, counted: v })} />
-        <label>
-          <span>
-            Catatan <span className="muted">– opsional</span>
-          </span>
-          <input value={count.reason} maxLength={500}
-            onChange={(e) => setCount({ ...count, reason: e.target.value })} />
-        </label>
-        <button type="submit" disabled={!/^\d+$/.test(count.counted)}>Simpan hitung fisik</button>
-      </form>
+          </Select>
+          <NumberField
+            id="count-qty"
+            label="Jumlah sebenarnya"
+            unit="butir"
+            value={count.counted}
+            onChange={(v) => setCount({ ...count, counted: v })}
+          />
+          <label>
+            <span>
+              Catatan <span className="muted">– opsional</span>
+            </span>
+            <input
+              value={count.reason}
+              maxLength={500}
+              onChange={(e) => setCount({ ...count, reason: e.target.value })}
+            />
+          </label>
+          <Button type="submit" size="lg" fullWidth disabled={!/^\d+$/.test(count.counted)}>
+            Simpan hitung fisik
+          </Button>
+        </form>
+      </Card>
 
       <FeedSection onChange={load} />
 
-      <section className="card">
+      <Card>
         <h2>Riwayat 30 hari</h2>
         {moves.length === 0 ? (
           <p className="muted">Belum ada pembuangan, pembelian atau hitung fisik.</p>
@@ -165,7 +218,7 @@ export default function StockPage() {
             ))}
           </ul>
         )}
-      </section>
-    </>
+      </Card>
+    </div>
   )
 }

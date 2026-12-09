@@ -1,6 +1,8 @@
+import { CheckCircle2 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '../../api/client'
 import ConflictCard, { type Resolution } from '../../components/ConflictCard'
+import { Banner, Card, EmptyState, PageHeader, Skeleton } from '../../components/ui'
 import type { Conflict, RecordValues } from '../../db/db'
 import { addDays } from '../../lib/farmDate'
 import { formatDate } from '../../lib/format'
@@ -39,14 +41,24 @@ export default function OwnerConflictsPage() {
   const waiting = conflicts?.filter((c) => !c.can_resolve) ?? []
 
   return (
-    <>
-      <h1>Data bentrok</h1>
-      <p className="muted">
-        Pekerja menyelesaikan data bentrok di HP masing-masing sampai batas waktu (hari
-        berikutnya). Setelah itu, konflik yang belum selesai muncul di sini untuk Anda.
-      </p>
-      {error && <div className="alert">{error}</div>}
-      {conflicts?.length === 0 && <div className="alert success">Tidak ada data bentrok.</div>}
+    <div className="stack">
+      <PageHeader
+        title="Data bentrok"
+        subtitle="Pekerja menyelesaikan data bentrok di HP masing-masing sampai batas waktu (hari berikutnya). Setelah itu, konflik yang belum selesai muncul di sini."
+        backTo="/pemilik/lainnya"
+      />
+      {error && <Banner tone="error">{error}</Banner>}
+      {conflicts === null ? (
+        <Skeleton lines={3} />
+      ) : (
+        conflicts.length === 0 && (
+          <EmptyState
+            icon={<CheckCircle2 size={28} aria-hidden />}
+            title="Tidak ada data bentrok"
+            description="Semua catatan dari pekerja selaras."
+          />
+        )
+      )}
 
       {mine.map((conflict) => (
         <ConflictCard
@@ -61,7 +73,7 @@ export default function OwnerConflictsPage() {
       ))}
 
       {waiting.length > 0 && (
-        <section className="card">
+        <Card>
           <h2>Menunggu pekerja</h2>
           <ul className="item-list">
             {waiting.map((c) => (
@@ -76,8 +88,8 @@ export default function OwnerConflictsPage() {
               </li>
             ))}
           </ul>
-        </section>
+        </Card>
       )}
-    </>
+    </div>
   )
 }

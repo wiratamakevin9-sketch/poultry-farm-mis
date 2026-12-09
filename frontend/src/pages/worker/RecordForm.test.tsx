@@ -49,11 +49,29 @@ function renderForm(date = farmDate()) {
   )
 }
 
-async function fill(user: ReturnType<typeof userEvent.setup>, values: Record<string, string>) {
+async function fillVisible(user: ReturnType<typeof userEvent.setup>, values: Record<string, string>) {
   for (const [label, value] of Object.entries(values)) {
     const input = screen.getByRole('textbox', { name: new RegExp(`^${label}`) })
     await user.clear(input)
     await user.type(input, value)
+  }
+}
+
+async function fillAllSteps(user: ReturnType<typeof userEvent.setup>, values: Record<string, string>) {
+  const step0Keys = ['Tray penuh', 'Sisa butir', 'Telur bagus', 'Telur retak', 'Telur kotor', 'Telur afkir']
+  const step1Keys = ['Pakan', 'Air minum']
+  const step2Keys = ['Ayam mati', 'Ayam afkir']
+
+  for (const k of step0Keys) {
+    if (k in values) await fillVisible(user, { [k]: values[k] })
+  }
+  await user.click(screen.getByRole('button', { name: 'Lanjut ke Pakan' }))
+  for (const k of step1Keys) {
+    if (k in values) await fillVisible(user, { [k]: values[k] })
+  }
+  await user.click(screen.getByRole('button', { name: 'Lanjut ke Ayam' }))
+  for (const k of step2Keys) {
+    if (k in values) await fillVisible(user, { [k]: values[k] })
   }
 }
 
@@ -78,9 +96,10 @@ describe('RecordForm', () => {
     const user = userEvent.setup()
     renderForm()
     await screen.findByText('Kandang 1')
-    await fill(user, { 'Telur bagus': '3990', 'Telur retak': '6', 'Telur afkir': '4' })
+    await fillVisible(user, { 'Telur bagus': '3990', 'Telur retak': '6', 'Telur afkir': '4' })
     expect(screen.getByTestId('preview-hdp')).toHaveTextContent('80,0%')
-    await fill(user, { Pakan: '550,5' })
+    await user.click(screen.getByRole('button', { name: 'Lanjut ke Pakan' }))
+    await fillVisible(user, { Pakan: '550,5' })
     expect(screen.getByTestId('preview-feed')).toHaveTextContent('110,1 g')
   })
 
@@ -88,22 +107,26 @@ describe('RecordForm', () => {
     const user = userEvent.setup()
     renderForm()
     await screen.findByText('Kandang 1')
-    await fill(user, { ...VALID, 'Telur bagus': '6000', Pakan: '0' })
+    await fillAllSteps(user, { ...VALID, 'Telur bagus': '6000', Pakan: '0' })
     await user.click(screen.getByRole('button', { name: 'Simpan' }))
+    // Jumps back to step 1 where egg error lives
     expect(
       await screen.findByText('Total telur (6.015) tidak boleh lebih dari jumlah ayam hidup (5.000).'),
     ).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Lanjut ke Pakan' }))
     expect(screen.getByText('Pakan harus lebih dari 0 kg.')).toBeInTheDocument()
     expect(await db.records.count()).toBe(0)
   })
 
-  it('saves to the phone, queues it and starts a sync', async () => {
+  it('saves to the phone, queues it, shows success screen and starts a sync', async () => {
     const user = userEvent.setup()
     renderForm()
     await screen.findByText('Kandang 1')
-    await fill(user, VALID)
+    await fillAllSteps(user, VALID)
     await user.click(screen.getByRole('button', { name: 'Simpan' }))
 
+    expect(await screen.findByText('Tersimpan di HP. Akan dikirim saat ada sinyal.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Kembali ke Beranda' }))
     expect(await screen.findByText('Beranda')).toBeInTheDocument()
     const [record] = await db.records.toArray()
     expect(record).toMatchObject({ house_id: 'h1', eggs_good: 4000, feed_kg: 550, sync_status: 'pending' })
@@ -112,6 +135,7 @@ describe('RecordForm', () => {
   })
 
   it('opens the existing record for the day instead of creating a second one', async () => {
+    const user = userEvent.setup()
     const date = farmDate()
     await db.records.put({
       id: 'r1', house_id: 'h1', flock_id: 'f1', record_date: date, eggs_good: 3800,
@@ -122,14 +146,17 @@ describe('RecordForm', () => {
     renderForm(date)
     expect(await screen.findByText(/Ubah data/)).toBeInTheDocument()
     expect(await screen.findByDisplayValue('3800')).toHaveAttribute('id', 'eggs_good')
+    await user.click(screen.getByRole('button', { name: 'Lanjut ke Pakan' }))
     expect(screen.getByRole('textbox', { name: /^Pakan/ })).toHaveValue('500')
   })
 
   it('refuses dates older than yesterday', async () => {
+    const user = userEvent.setup()
     renderForm('2020-01-01')
     expect(
       await screen.findByText('Catatan hanya bisa diisi atau diubah untuk hari ini atau kemarin.'),
     ).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /3\. Ayam/ }))
     expect(screen.getByRole('button', { name: 'Simpan' })).toBeDisabled()
   })
 
@@ -137,9 +164,9 @@ describe('RecordForm', () => {
     const user = userEvent.setup()
     renderForm()
     await screen.findByText('Kandang 1')
-    await fill(user, { 'Tray penuh': '133', 'Sisa butir': '17' })
+    await fillVisible(user, { 'Tray penuh': '133', 'Sisa butir': '17' })
     expect(screen.getByRole('textbox', { name: /^Telur bagus/ })).toHaveValue('4007')
-    await fill(user, { 'Sisa butir': '30' })
+    await fillVisible(user, { 'Sisa butir': '30' })
     expect(screen.getByText('Sisa harus kurang dari 30 butir.')).toBeInTheDocument()
   })
 
@@ -147,18 +174,21 @@ describe('RecordForm', () => {
     const user = userEvent.setup()
     renderForm()
     await screen.findByText('Kandang 1')
-    await fill(user, { ...VALID, 'Telur retak': '25', 'Telur kotor': '12' })
-    await fill(user, { 'Tray penuh': '133', 'Sisa butir': '10' })
+    await fillVisible(user, { 'Tray penuh': '133', 'Sisa butir': '10', 'Telur retak': '25', 'Telur kotor': '12', 'Telur afkir': '5' })
     const photo = new File(['jpeg'], 'tray.jpg', { type: 'image/jpeg' })
     await user.upload(screen.getByLabelText('Foto sisa tray telur bagus'), photo)
     await user.upload(screen.getByLabelText('Foto tray telur retak'), photo)
     await user.upload(screen.getByLabelText('Foto tray telur kotor'), photo)
     expect(await screen.findAllByText('Belum disimpan')).toHaveLength(3)
-    // Not stored until the record is saved, so leaving the form leaves nothing behind.
     expect(await db.photos.count()).toBe(0)
 
+    await user.click(screen.getByRole('button', { name: 'Lanjut ke Pakan' }))
+    await fillVisible(user, { Pakan: '550' })
+    await user.click(screen.getByRole('button', { name: 'Lanjut ke Ayam' }))
+    await fillVisible(user, { 'Ayam mati': '2', 'Ayam afkir': '0' })
+
     await user.click(screen.getByRole('button', { name: 'Simpan' }))
-    expect(await screen.findByText('Beranda')).toBeInTheDocument()
+    expect(await screen.findByText('Tersimpan di HP. Akan dikirim saat ada sinyal.')).toBeInTheDocument()
 
     const photos = await db.photos.toArray()
     const labels = Object.fromEntries(photos.map((p) => [p.tray_category, p.label_count]))
@@ -168,4 +198,3 @@ describe('RecordForm', () => {
     expect(record.eggs_good).toBe(4000)
   })
 })
-

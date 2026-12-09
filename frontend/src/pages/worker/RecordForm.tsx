@@ -1,7 +1,9 @@
 import { useLiveQuery } from 'dexie-react-hooks'
+import { ArrowLeft, ArrowRight, CheckCircle2, Save } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import NumberField from '../../components/NumberField'
+import { Banner, Button, Card, PageHeader, Skeleton, Stepper } from '../../components/ui'
 import { getMeta, type LocalRecord, type RecordValues, type TrayCategory } from '../../db/db'
 import { addPhoto, removePhoto, trayPhotos } from '../../db/photos'
 import { findRecord, liveBirdsAtStart, saveRecord } from '../../db/records'
@@ -11,6 +13,8 @@ import { feedPerBirdGrams, hdp } from '../../lib/indicators'
 import { parseDecimal, validateRecord, type RecordForm as Form } from '../../lib/validation'
 import { useWorker } from '../../sync/WorkerContext'
 import TrayPhotos, { type NewTrayPhoto } from './TrayPhotos'
+
+const STEPS = ['Telur', 'Pakan & air', 'Ayam']
 
 const EMPTY: Form = {
   eggs_good: '',
@@ -47,7 +51,7 @@ function count(text: string): number {
 function trayLabel(category: TrayCategory, values: RecordValues, remainder: number | null) {
   if (category === 'CRACKED') return values.eggs_cracked
   if (category === 'DIRTY') return values.eggs_dirty
-  return remainder // only known when the tray helper was used
+  return remainder
 }
 
 export default function RecordForm() {
@@ -56,7 +60,6 @@ export default function RecordForm() {
   const navigate = useNavigate()
 
   const house = useLiveQuery(() => db.houses.get(houseId), [db, houseId])
-  // undefined = still loading, null = no record yet for this house and day
   const existing = useLiveQuery(
     async () => (await findRecord(db, houseId, date)) ?? null,
     [db, houseId, date],
@@ -67,20 +70,19 @@ export default function RecordForm() {
     [db, flock?.id, date],
   )
 
+  const [step, setStep] = useState(0)
   const [form, setForm] = useState<Form>(EMPTY)
   const [loadedId, setLoadedId] = useState<string | null | undefined>(undefined)
   const [touched, setTouched] = useState<Partial<Record<keyof Form, boolean>>>({})
   const [submitted, setSubmitted] = useState(false)
   const [saving, setSaving] = useState(false)
-  // Tray helper: good eggs = full trays x eggs per tray + remainder (ADR 0002).
+  const [done, setDone] = useState(false)
   const [trays, setTrays] = useState('')
   const [remainder, setRemainder] = useState('')
   const [newPhotos, setNewPhotos] = useState<NewTrayPhoto[]>([])
   const eggsPerTray = useLiveQuery(() => getMeta(db, 'eggs_per_tray', 30), [db], 30)
   const savedPhotos = useLiveQuery(() => trayPhotos(db, houseId, date), [db, houseId, date], [])
 
-  // Fill the form once with the saved record (if any). A record pulled from the server
-  // for this day is edited instead of creating a second one.
   useEffect(() => {
     if (existing === undefined || loadedId !== undefined) return
     setLoadedId(existing?.id ?? null)
@@ -88,19 +90,39 @@ export default function RecordForm() {
   }, [existing, loadedId])
 
   if (house === undefined || existing === undefined || liveBirds === undefined) {
-    return <p className="muted">Memuat…</p>
+    return <Skeleton lines={4} />
   }
   if (!house || !flock) {
     return (
-      <div className="alert">
-        Kandang tidak ditemukan atau belum punya flock aktif. <Link className="tap-link" to="/">
-          Kembali
+      <Banner tone="error">
+        Kandang tidak ditemukan atau belum punya flock aktif.{' '}
+        <Link className="tap-link" to="/">
+          Kembali ke Beranda
         </Link>
-      </div>
+      </Banner>
     )
   }
 
   const today = farmDate()
+  const backUrl = date === today ? '/' : '/?tanggal=kemarin'
+
+  if (done) {
+    return (
+      <Card className="success-screen">
+        <div className="success-screen__icon">
+          <CheckCircle2 size={44} aria-hidden />
+        </div>
+        <h1 style={{ margin: 0 }}>Data {house.name} tersimpan!</h1>
+        <p style={{ margin: 0 }}>
+          Tersimpan di HP. Akan dikirim saat ada sinyal.
+        </p>
+        <Button size="lg" fullWidth onClick={() => navigate(backUrl, { state: { saved: house.name } })}>
+          Kembali ke Beranda
+        </Button>
+      </Card>
+    )
+  }
+
   const { errors, values } = validateRecord(form, liveBirds, date, today)
   const show = (field: keyof Form) => (submitted || touched[field] ? errors[field] : undefined)
   const totalEggs =
@@ -134,7 +156,14 @@ export default function RecordForm() {
   async function submit(event: FormEvent) {
     event.preventDefault()
     setSubmitted(true)
-    if (!values || !house || !flock || remainderError) return
+    if (!values || !house || !flock || remainderError) {
+      if (errors.eggs_good || errors.eggs_cracked || errors.eggs_dirty || errors.eggs_rejected || remainderError) {
+        setStep(0)
+      } else if (errors.feed_kg || errors.water_liters) {
+        setStep(1)
+      }
+      return
+    }
     setSaving(true)
     const remainderLabel = usingTrays ? count(remainder) : null
     try {
@@ -157,15 +186,14 @@ export default function RecordForm() {
             ...photo,
           })
         }
-        // Photos not sent yet get the counts as they are now.
         for (const photo of savedPhotos) {
           if (photo.status !== 'pending' || !photo.tray_category) continue
           const label = trayLabel(photo.tray_category, values, remainderLabel)
           if (label !== null) await db.photos.update(photo.id, { label_count: label })
         }
       })
-      sync.sync() // send right away if there is signal; otherwise it waits in the queue
-      navigate(date === today ? '/' : '/?tanggal=kemarin', { state: { saved: house.name } })
+      sync.sync()
+      setDone(true)
     } finally {
       setSaving(false)
     }
@@ -173,101 +201,179 @@ export default function RecordForm() {
 
   return (
     <form className="stack" onSubmit={submit} noValidate>
-      <div>
-        <Link className="tap-link" to={date === today ? '/' : '/?tanggal=kemarin'}>
-          ← Kembali
-        </Link>
-        <h1 style={{ marginTop: 8 }}>{house.name}</h1>
-        <p className="muted" style={{ margin: 0 }}>
-          {formatDate(date)} · {existing ? 'Ubah data' : 'Data baru'} · Ayam hidup awal hari:{' '}
-          <strong>{formatNumber(liveBirds)} ekor</strong>
-        </p>
-      </div>
+      <PageHeader
+        title={house.name}
+        backTo={backUrl}
+        subtitle={
+          <>
+            {formatDate(date)} · {existing ? 'Ubah data' : 'Data baru'} · Ayam hidup awal hari:{' '}
+            <strong>{formatNumber(liveBirds)} ekor</strong>
+          </>
+        }
+      />
 
-      {errors.record_date && <div className="alert">{errors.record_date}</div>}
+      {errors.record_date && <Banner tone="error">{errors.record_date}</Banner>}
       {inConflict && (
-        <div className="alert warning">
-          Data ini bentrok dengan data pekerja lain. <Link className="tap-link" to="/konflik">
+        <Banner tone="warning">
+          Data ini bentrok dengan data pekerja lain.{' '}
+          <Link className="tap-link" to="/konflik">
             Selesaikan dulu
           </Link>{' '}
           sebelum mengubahnya.
-        </div>
+        </Banner>
       )}
       {existing?.sync_status === 'rejected' && existing.errors && (
-        <div className="alert" role="alert">
-          Server menolak data ini: {Object.values(existing.errors).join(' ')} Perbaiki lalu
-          simpan lagi.
-        </div>
+        <Banner tone="error">
+          Server menolak data ini: {Object.values(existing.errors).join(' ')} Perbaiki lalu simpan
+          lagi.
+        </Banner>
       )}
 
-      <section className="card stack">
-        <h2>Telur (butir)</h2>
-        <div className="grid-2">
-          <NumberField id="trays" label="Tray penuh" value={trays} optional
-            onChange={(v) => updateTrays(v, remainder)} />
-          <NumberField id="remainder" label="Sisa butir" value={remainder} optional
-            onChange={(v) => updateTrays(trays, v)} error={remainderError} />
-        </div>
-        <p className="muted" style={{ margin: 0 }}>
-          Isi tray penuh dan sisa untuk menghitung telur bagus otomatis ({eggsPerTray} butir per
-          tray), atau ketik langsung di bawah.
-        </p>
-        <NumberField id="eggs_good" label="Telur bagus" value={form.eggs_good}
-          onChange={update('eggs_good')} onBlur={blur('eggs_good')} error={show('eggs_good')} />
-        <div className="grid-2">
-          <NumberField id="eggs_cracked" label="Telur retak" value={form.eggs_cracked}
-            onChange={update('eggs_cracked')} onBlur={blur('eggs_cracked')}
-            error={show('eggs_cracked')} />
-          <NumberField id="eggs_dirty" label="Telur kotor" value={form.eggs_dirty}
-            onChange={update('eggs_dirty')} onBlur={blur('eggs_dirty')}
-            error={show('eggs_dirty')} />
-          <NumberField id="eggs_rejected" label="Telur afkir" value={form.eggs_rejected}
-            onChange={update('eggs_rejected')} onBlur={blur('eggs_rejected')}
-            error={show('eggs_rejected')} />
-        </div>
-      </section>
+      <Stepper steps={STEPS} current={step} onSelect={setStep} />
 
-      <section className="card stack">
-        <h2>Pakan &amp; air</h2>
-        <NumberField id="feed_kg" label="Pakan" unit="kg" decimal value={form.feed_kg}
-          onChange={update('feed_kg')} onBlur={blur('feed_kg')} error={show('feed_kg')} />
-        <NumberField id="water_liters" label="Air minum" unit="liter" decimal optional
-          value={form.water_liters} onChange={update('water_liters')}
-          onBlur={blur('water_liters')} error={show('water_liters')} />
-      </section>
+      {step === 0 && (
+        <>
+          <Card stack>
+            <h2>1. Telur (butir)</h2>
+            <div className="grid-2">
+              <NumberField
+                id="trays"
+                label="Tray penuh"
+                value={trays}
+                optional
+                onChange={(v) => updateTrays(v, remainder)}
+              />
+              <NumberField
+                id="remainder"
+                label="Sisa butir"
+                value={remainder}
+                optional
+                onChange={(v) => updateTrays(trays, v)}
+                error={remainderError}
+              />
+            </div>
+            <p className="muted" style={{ margin: 0 }}>
+              Isi tray penuh dan sisa untuk menghitung telur bagus otomatis ({eggsPerTray} butir
+              per tray), atau ketik langsung di bawah.
+            </p>
+            <NumberField
+              id="eggs_good"
+              label="Telur bagus"
+              value={form.eggs_good}
+              onChange={update('eggs_good')}
+              onBlur={blur('eggs_good')}
+              error={show('eggs_good')}
+            />
+            <div className="grid-2">
+              <NumberField
+                id="eggs_cracked"
+                label="Telur retak"
+                value={form.eggs_cracked}
+                onChange={update('eggs_cracked')}
+                onBlur={blur('eggs_cracked')}
+                error={show('eggs_cracked')}
+              />
+              <NumberField
+                id="eggs_dirty"
+                label="Telur kotor"
+                value={form.eggs_dirty}
+                onChange={update('eggs_dirty')}
+                onBlur={blur('eggs_dirty')}
+                error={show('eggs_dirty')}
+              />
+              <NumberField
+                id="eggs_rejected"
+                label="Telur afkir"
+                value={form.eggs_rejected}
+                onChange={update('eggs_rejected')}
+                onBlur={blur('eggs_rejected')}
+                error={show('eggs_rejected')}
+              />
+            </div>
+          </Card>
 
-      <section className="card stack">
-        <h2>Ayam (ekor)</h2>
-        <div className="grid-2">
-          <NumberField id="dead" label="Ayam mati" value={form.dead} onChange={update('dead')}
-            onBlur={blur('dead')} error={show('dead')} />
-          <NumberField id="culled" label="Ayam afkir" value={form.culled}
-            onChange={update('culled')} onBlur={blur('culled')} error={show('culled')} />
-        </div>
-        <label htmlFor="notes">
-          <span>
-            Catatan <span className="muted">– opsional</span>
-          </span>
-          <textarea id="notes" rows={2} maxLength={500} value={form.notes}
-            onChange={(e) => update('notes')(e.target.value)} />
-        </label>
-      </section>
+          <TrayPhotos
+            saved={savedPhotos}
+            added={newPhotos}
+            onAdd={(category, photo) =>
+              setNewPhotos((list) => [...list, { key: crypto.randomUUID(), category, photo }])
+            }
+            onRemoveAdded={(key) => setNewPhotos((list) => list.filter((p) => p.key !== key))}
+            onRemoveSaved={(id) => removePhoto(db, id)}
+            disabled={inConflict || !!errors.record_date}
+          />
+        </>
+      )}
 
-      <TrayPhotos
-        saved={savedPhotos}
-        added={newPhotos}
-        onAdd={(category, photo) =>
-          setNewPhotos((list) => [...list, { key: crypto.randomUUID(), category, photo }])
-        }
-        onRemoveAdded={(key) => setNewPhotos((list) => list.filter((p) => p.key !== key))}
-        onRemoveSaved={(id) => removePhoto(db, id)}
-        disabled={inConflict || !!errors.record_date}
-      />
+      {step === 1 && (
+        <Card stack>
+          <h2>2. Pakan &amp; air</h2>
+          <NumberField
+            id="feed_kg"
+            label="Pakan"
+            unit="kg"
+            decimal
+            value={form.feed_kg}
+            onChange={update('feed_kg')}
+            onBlur={blur('feed_kg')}
+            error={show('feed_kg')}
+          />
+          <NumberField
+            id="water_liters"
+            label="Air minum"
+            unit="liter"
+            decimal
+            optional
+            value={form.water_liters}
+            onChange={update('water_liters')}
+            onBlur={blur('water_liters')}
+            error={show('water_liters')}
+          />
+        </Card>
+      )}
 
-      <section className="card" aria-label="Pratinjau">
+      {step === 2 && (
+        <Card stack>
+          <h2>3. Ayam &amp; catatan</h2>
+          <div className="grid-2">
+            <NumberField
+              id="dead"
+              label="Ayam mati"
+              stepper
+              value={form.dead}
+              onChange={update('dead')}
+              onBlur={blur('dead')}
+              error={show('dead')}
+            />
+            <NumberField
+              id="culled"
+              label="Ayam afkir"
+              stepper
+              value={form.culled}
+              onChange={update('culled')}
+              onBlur={blur('culled')}
+              error={show('culled')}
+            />
+          </div>
+          <label htmlFor="notes">
+            <span>
+              Catatan <span className="muted">– opsional</span>
+            </span>
+            <textarea
+              id="notes"
+              rows={2}
+              maxLength={500}
+              value={form.notes}
+              onChange={(e) => update('notes')(e.target.value)}
+            />
+          </label>
+        </Card>
+      )}
+
+      <Card aria-label="Pratinjau">
         <div className="preview">
           <div>
-            <span className="muted">HDP</span>
+            <span className="muted">Produksi (HDP)</span>
             <strong data-testid="preview-hdp">
               {formatNumber(hdp(totalEggs, liveBirds), 1)}%
             </strong>
@@ -283,17 +389,60 @@ export default function RecordForm() {
             <strong>{formatNumber(totalEggs)}</strong>
           </div>
         </div>
-      </section>
+      </Card>
 
       {submitted && !values && (
-        <div className="alert" role="alert">
+        <Banner tone="error">
           Ada isian yang perlu diperbaiki. Periksa tulisan merah di atas.
-        </div>
+        </Banner>
       )}
+
       <div className="sticky-actions">
-        <button type="submit" disabled={saving || inConflict || !!errors.record_date}>
-          {saving ? 'Menyimpan…' : 'Simpan'}
-        </button>
+        {step < 2 ? (
+          <div className="row" style={{ width: '100%' }}>
+            {step > 0 && (
+              <Button
+                type="button"
+                variant="secondary"
+                size="lg"
+                icon={<ArrowLeft size={20} aria-hidden />}
+                onClick={() => setStep((s) => s - 1)}
+              >
+                Sebelumnya
+              </Button>
+            )}
+            <Button
+              type="button"
+              size="lg"
+              style={{ flex: 1 }}
+              icon={<ArrowRight size={20} aria-hidden />}
+              onClick={() => setStep((s) => s + 1)}
+            >
+              {step === 0 ? 'Lanjut ke Pakan' : 'Lanjut ke Ayam'}
+            </Button>
+          </div>
+        ) : (
+          <div className="stack stack--tight">
+            <Button
+              type="submit"
+              size="lg"
+              fullWidth
+              icon={<Save size={22} aria-hidden />}
+              disabled={saving || inConflict || !!errors.record_date}
+            >
+              {saving ? 'Menyimpan…' : 'Simpan'}
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              fullWidth
+              icon={<ArrowLeft size={20} aria-hidden />}
+              onClick={() => setStep(1)}
+            >
+              Kembali ke Pakan
+            </Button>
+          </div>
+        )}
       </div>
     </form>
   )

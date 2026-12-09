@@ -3,6 +3,7 @@ import { api } from '../../api/client'
 import { ROLE_LABELS, type User } from '../../api/types'
 import type { Role } from '../../auth/storage'
 import { useSession } from '../../auth/useSession'
+import { Badge, Banner, Button, Card, PageHeader, Select } from '../../components/ui'
 
 const EMPTY = { username: '', full_name: '', password: '', role: 'WORKER' as Role }
 
@@ -78,114 +79,117 @@ export default function UsersPage() {
   }
 
   return (
-    <>
-      <h1>Pengguna</h1>
+    <div className="stack">
+      <PageHeader title="Pengguna" backTo="/pemilik/lainnya" />
       {message && (
-        <div className={`alert ${message.kind === 'success' ? 'success' : ''}`} role="status">
-          {message.text}
-        </div>
+        <Banner tone={message.kind === 'success' ? 'success' : 'error'}>{message.text}</Banner>
       )}
 
-      <section className="card">
+      <Card>
         <h2>Daftar pengguna</h2>
         <ul className="item-list">
           {users.map((user) => (
-            <li key={user.id} className="stack">
-              <div className="row" style={{ justifyContent: 'space-between' }}>
+            <li key={user.id} className="stack stack--tight">
+              <div className="row row--between">
                 <div>
                   <strong>{user.full_name}</strong>
                   <div className="muted">
                     {user.username} · {ROLE_LABELS[user.role]}
                   </div>
                 </div>
-                <span className={`badge ${user.is_active ? 'ok' : 'bad'}`}>
+                <Badge tone={user.is_active ? 'ok' : 'bad'}>
                   {user.is_active ? 'Aktif' : 'Nonaktif'}
-                </span>
+                </Badge>
               </div>
               <div className="row">
-                <button className="small secondary" onClick={() => setResetFor(user)}>
+                <Button variant="secondary" onClick={() => setResetFor(user)}>
                   Ganti password
-                </button>
+                </Button>
                 {user.id !== me?.id && (
-                  <button
-                    className={`small ${user.is_active ? 'danger' : 'secondary'}`}
+                  <Button
+                    variant={user.is_active ? 'danger' : 'secondary'}
                     onClick={() => toggleActive(user)}
                   >
                     {user.is_active ? 'Nonaktifkan' : 'Aktifkan'}
-                  </button>
+                  </Button>
                 )}
               </div>
             </li>
           ))}
         </ul>
-      </section>
+      </Card>
 
       {resetFor && (
-        <form className="card stack" onSubmit={resetPassword}>
-          <h2>Ganti password: {resetFor.full_name}</h2>
+        <Card>
+          <form className="stack" onSubmit={resetPassword}>
+            <h2>Ganti password: {resetFor.full_name}</h2>
+            <label>
+              Password baru (minimal 6 karakter)
+              <input
+                type="password"
+                minLength={6}
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                autoComplete="new-password"
+                required
+              />
+            </label>
+            <div className="row">
+              <Button type="submit">Simpan password</Button>
+              <Button type="button" variant="secondary" onClick={() => setResetFor(null)}>
+                Batal
+              </Button>
+            </div>
+          </form>
+        </Card>
+      )}
+
+      <Card>
+        <form className="stack" onSubmit={createUser}>
+          <h2>Tambah pengguna</h2>
           <label>
-            Password baru (minimal 6 karakter)
+            Nama lengkap
+            <input
+              value={form.full_name}
+              onChange={(e) => setForm({ ...form, full_name: e.target.value })}
+              required
+            />
+          </label>
+          <label>
+            Username (huruf, angka, titik atau garis bawah)
+            <input
+              value={form.username}
+              onChange={(e) => setForm({ ...form, username: e.target.value })}
+              pattern="[a-zA-Z0-9._]{3,50}"
+              autoCapitalize="none"
+              required
+            />
+          </label>
+          <label>
+            Password (minimal 6 karakter)
             <input
               type="password"
               minLength={6}
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
+              value={form.password}
+              onChange={(e) => setForm({ ...form, password: e.target.value })}
               autoComplete="new-password"
               required
             />
           </label>
-          <div className="row">
-            <button type="submit">Simpan password</button>
-            <button type="button" className="secondary" onClick={() => setResetFor(null)}>
-              Batal
-            </button>
-          </div>
-        </form>
-      )}
-
-      <form className="card stack" onSubmit={createUser}>
-        <h2>Tambah pengguna</h2>
-        <label>
-          Nama lengkap
-          <input
-            value={form.full_name}
-            onChange={(e) => setForm({ ...form, full_name: e.target.value })}
-            required
-          />
-        </label>
-        <label>
-          Username (huruf, angka, titik atau garis bawah)
-          <input
-            value={form.username}
-            onChange={(e) => setForm({ ...form, username: e.target.value })}
-            pattern="[a-zA-Z0-9._]{3,50}"
-            autoCapitalize="none"
-            required
-          />
-        </label>
-        <label>
-          Password (minimal 6 karakter)
-          <input
-            type="password"
-            minLength={6}
-            value={form.password}
-            onChange={(e) => setForm({ ...form, password: e.target.value })}
-            autoComplete="new-password"
-            required
-          />
-        </label>
-        <label>
-          Peran
-          <select
+          <Select
+            id="user-role"
+            label="Peran"
             value={form.role}
             onChange={(e) => setForm({ ...form, role: e.target.value as Role })}
           >
             <option value="WORKER">Pekerja</option>
             <option value="OWNER">Pemilik</option>
-          </select>
-        </label>
-        <button type="submit">Tambah pengguna</button>
-      </form>
-    </>
+          </Select>
+          <Button type="submit" size="lg" fullWidth>
+            Tambah pengguna
+          </Button>
+        </form>
+      </Card>
+    </div>
   )
 }
