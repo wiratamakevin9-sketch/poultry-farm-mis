@@ -196,3 +196,20 @@ Verified attached image (`System functionality: 14 use cases`, BIT304 Interim Pr
   - Backend (`uv run pytest`): **185 passed, 0 failed, 0 skipped** (80.06s)
   - Frontend (`npm test`): **100 passed, 0 failed, 0 skipped** (11.25s)
   - E2E (`npm run test:e2e`): **14 passed, 0 failed, 0 skipped** (42.6s)
+
+
+### 2026-12-10 02:05 — Phase 8: Production config, backups, UAT, SUS, manual & reports — DONE
+- Created `docker-compose.prod.yml` (PostgreSQL 16 + FastAPI without dev seed + Vite PWA frontend behind Caddy automatic HTTPS) and `Caddyfile`.
+- Created `scripts/backup.sh` and `scripts/restore.sh` for daily database + photo/voice volume backups and full restore drills.
+- Wrote `docs/deployment.md`, `docs/uat-scripts.md` (UC1–UC14 for owner & worker), `docs/sus-questionnaire-id.md` (Bahasa Indonesia SUS form + scoring guide), `docs/user-manual-id.md` (with 10 newly captured browser screenshots in `docs/manual/`), `docs/final-report.md` (strictly real measured numbers + pending real-data/real-device items), and `docs/overnight-report.md`.
+- Additional "Decisions without asking" recorded across Phases 3–8:
+  - Phase 3: Stored optional biosecurity photos on existing `photos` table with nullable `house_id` so whole-farm biosecurity activities (`house_id=None`) can also attach evidence photos.
+  - Phase 4: Stored UC5 notebook uploads on `notebook_drafts` and UC6 voice recordings on `voice_notes` (under `photo_dir/notebook` and `photo_dir/voice`) rather than overloading `photos` parent check constraints; prefilled drafts route into normal UC4 `RecordForm` / `HealthForm` so validation, FIFO batch, sync, and edit window are 100% identical and nothing saves without confirmation.
+  - Phase 5: Selected Robust Z-Score (MAD + rolling baseline + weather heat adjustment) as the exported offline JSON model (< 100 KB, measured 849 bytes) while keeping Isolation Forest side-by-side in `backend/ml/train_anomaly.py` for comparison; synthetic metrics explicitly labelled `"synthetic, not evidence for the PRD targets"`.
+  - Phase 6: Bundled `backend/ml/conditions.json` directly into frontend TypeScript (`frontend/src/lib/diseaseRanker.ts`) so UC9 works 100% offline immediately; auto-retrain on vet-confirmed outcomes adjusts `z_warn` gently based on confirmed `FALSE_ALARM` count.
+  - Phase 7: Added a regex safety post-guard in `backend/app/routers/assistant.py` so health/dosage questions always append `"Ini bukan diagnosis. Hubungi dokter hewan."` even if the LLM omits it.
+  - Phase 8: Configured Caddy as reverse proxy in `docker-compose.prod.yml` for zero-config Let's Encrypt HTTPS with `SEED_DEV_DATA=0`.
+- Final test verification (all three suites run after Phase 8):
+  - Backend (`uv run pytest`): **185 passed, 0 failed, 0 skipped** (79.06s)
+  - Frontend (`npm test`): **100 passed, 0 failed, 0 skipped** (11.14s) + `npm run build` clean
+  - E2E (`npm run test:e2e`): **14 passed, 0 failed, 0 skipped** (42.1s; main page ready in 397 ms under 4x CPU slowdown)

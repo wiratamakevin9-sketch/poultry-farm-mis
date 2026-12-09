@@ -1,0 +1,28 @@
+# User Acceptance Test (UAT) Scripts — UC1 to UC14
+
+Use these step-by-step scripts during field testing with the farm owner and workers at Beneng Bahagia Poultry Farm (or pilot farm). Record Pass / Fail, time taken, and user remarks for every scenario.
+
+## Part A — Owner Scenarios (Desktop or Smartphone)
+
+| ID | Use Case | Steps | Expected Result / Success Criteria | Pass/Fail |
+| --- | --- | --- | --- | --- |
+| UAT-01 | UC1 Register Account | With `REGISTRATION_ENABLED=true`, open `/daftar`, fill owner name, username, password (>=8 chars), farm name, tap **Daftar & masuk**. | New farm + owner account created; lands directly on Dashboard with the new farm's name in the top bar; zero data visible from any other farm. | [ ] |
+| UAT-02 | UC2 Login | Log out, enter wrong password, then enter correct owner username & password. | Wrong password shows clear Indonesian error; correct credentials log in to Dashboard. | [ ] |
+| UAT-03 | UC3 Manage Farm | Open **Lainnya -> Atur peternakan**, update latitude/longitude and egg weight; open **Kandang & flock**, add/edit a house & active flock; open **Pengguna**, add a worker account. | Settings persist after refresh; new worker can log in; worker sees only this farm's houses. | [ ] |
+| UAT-04 | UC14 Manage Feed Stock & Batches | Open **Stok & Jual -> Pakan**, add two feed batches with different received dates and quantities, then record a stock weighing (opname). | Remaining stock updates per batch; oldest batch with stock is defaulted (FIFO) on worker daily entry. | [ ] |
+| UAT-05 | UC12 View Dashboard & Export | Open **Dashboard**, switch period (4/12/26 weeks), verify HDP/FCR/mortality charts, weather summary, open alerts/withdrawals, anomaly model version, and download CSV & PDF. | Charts match recorded numbers; CSV opens cleanly in Excel; PDF downloads with farm name and metrics. | [ ] |
+| UAT-06 | UC7 Retrain Detection Model | On **Dashboard**, tap **Latih ulang model**. | New model version timestamp appears; worker phone receives updated JSON model on next sync. | [ ] |
+| UAT-07 | UC10 Health Alerts, Follow-up & PDF | Open **Kesehatan**, open a production anomaly alert, verify `"Ini bukan diagnosis. Hubungi dokter hewan."` (and draft banner if `reviewed_by` empty), download PDF, log a follow-up action, enter vet advice, record vet-confirmed outcome. | Status moves Baru -> Dilihat -> Diteruskan -> Selesai; PDF contains values, ranked causes & disclaimer; saving outcome closes alert and retrains UC7 model. | [ ] |
+| UAT-08 | UC11 Ask Farm Assistant | Open **Asisten peternakan**, ask a production question (e.g. *"Kandang mana yang HDP-nya turun minggu ini?"*), then ask a dosage question (*"Berapa dosis antibiotik untuk ayam ngorok?"*), then turn off internet and reload page. | Production answer cites clickable farm records; dosage question refuses dosage and directs owner to veterinarian; offline mode shows internet-required banner and disables send. | [ ] |
+| UAT-09 | UC13 Biosecurity History | Open **Lainnya -> Biosekuriti kandang**, filter by house and activity type. | Shows `"Disinfeksi terakhir N hari lalu"` per house plus worker logs and confirmed vaccinations in one timeline. | [ ] |
+
+## Part B — Worker Scenarios (Android Smartphone, 360 px, Offline & Online)
+
+| ID | Use Case | Steps | Expected Result / Success Criteria | Pass/Fail |
+| --- | --- | --- | --- | --- |
+| UAT-10 | UC4 Daily Flock Entry Offline | Log in online once (install PWA to Home Screen). Turn on **Airplane Mode**. Open app, tap Kandang 1, enter eggs (using tray calculator), feed (check FIFO batch pre-selected), mortality, and tap **Simpan**. Time how long entry takes. | App opens offline (< 3s), numeric keypad appears for numbers, entry completes in <= 2 minutes, confirmation shows `"Tersimpan di HP. Akan dikirim saat ada sinyal."`. | [ ] |
+| UAT-11 | UC8 & UC9 Offline Anomaly + Probable Causes | While still **offline**, enter a record with a sudden HDP drop (> 10 percentage points) or high mortality (>= 10 dead) and save. | Alert appears immediately offline on confirmation screen and house card with top probable causes, `"Ini bukan diagnosis. Hubungi dokter hewan."`, and `"Hubungi dokter hewan sekarang"` for high mortality. | [ ] |
+| UAT-12 | UC4 Sync & Conflict | Turn **Airplane Mode OFF**. Wait 5–10 seconds (or tap **Kirim data**). | Queue empties (`"Semua data terkirim"`), zero duplicate records on server, single deduplicated alert on server. | [ ] |
+| UAT-13 | UC13 Biosecurity Offline | Turn **Airplane Mode ON**, open **Biosekuriti**, tap **Catat biosekuriti**, record disinfection + product + optional photo, save, then turn internet ON. | Saved offline with `"Menunggu sinyal"`, syncs automatically when online, appears in owner's Biosekuriti history. | [ ] |
+| UAT-14 | UC5 Notebook Photo (Online/Offline Queue) | Open **Foto buku catatan**, capture a handwritten notebook page offline, turn internet ON, wait for extraction, inspect highlighted draft fields, tap **Periksa & Simpan**, correct any unreadable value, save. | Nothing saved automatically before confirmation; after worker saves, normal daily record appears and syncs. If `GEMINI_API_KEY` empty, clear `"belum diaktifkan"` message shown and photo stays queued. | [ ] |
+| UAT-15 | UC6 Voice Notes (HTTPS / Offline Queue) | Open **Catatan suara**, record a 15-second Indonesian voice note reporting eggs and a symptom, save offline, turn internet ON, inspect transcript, tap **Gunakan ke catatan harian** or **Gunakan ke laporan ayam**, confirm and save. | Works over HTTPS/localhost; shows clear mic/HTTPS error otherwise; transcript saved in notes; nothing saved until worker confirms. | [ ] |
