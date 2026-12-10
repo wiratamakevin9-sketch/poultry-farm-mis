@@ -18,7 +18,9 @@ from app.symptoms import SYMPTOMS
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
+DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
+FALLBACK_GEMINI_MODELS = ("gemini-3.5-flash-lite", "gemini-3.8-flash")
+_CACHED_CLIENT: tuple[str, int, Any] | None = None
 
 
 class GeminiDisabledError(RuntimeError):
@@ -84,15 +86,32 @@ def active_model() -> str:
 
 
 def _make_client():
+    global _CACHED_CLIENT
     if not is_gemini_enabled():
         raise GeminiDisabledError("Fitur belum diaktifkan")
+    api_key = settings.gemini_api_key.strip()
+    timeout_ms = settings.gemini_timeout_seconds * 1000
+    if _CACHED_CLIENT is not None and _CACHED_CLIENT[0] == api_key and _CACHED_CLIENT[1] == timeout_ms:
+        return _CACHED_CLIENT[2]
+
     from google import genai
     from google.genai import types
 
-    return genai.Client(
-        api_key=settings.gemini_api_key.strip(),
-        http_options=types.HttpOptions(timeout=settings.gemini_timeout_seconds * 1000),
+    client = genai.Client(
+        api_key=api_key,
+        http_options=types.HttpOptions(timeout=timeout_ms),
     )
+    _CACHED_CLIENT = (api_key, timeout_ms, client)
+    return client
+
+
+def _candidate_models() -> list[str]:
+    primary = active_model()
+    models = [primary]
+    for fb in FALLBACK_GEMINI_MODELS:
+        if fb not in models:
+            models.append(fb)
+    return models
 
 
 def _call_structured_multimodal(
@@ -177,19 +196,25 @@ def extract_voice_note(
 
 
 def generate_text_answer(prompt: str) -> tuple[str, str]:
-    """UC11 helper: text-only Gemini call returning (answer_text, model_name)."""
+    """UC11 helper: text-only Gemini call with fast fallback on temporary 503/429 spikes."""
     client = _make_client()
-    model_name = active_model()
-    try:
-        response = client.models.generate_content(
-            model=model_name,
-            contents=prompt,
-        )
-        return (response.text or "").strip(), model_name
-    except GeminiDisabledError:
-        raise
-    except Exception as exc:
-        logger.warning("Gemini text call failed: %s", type(exc).__name__)
-        raise GeminiTemporaryError(
-            "Asisten AI sedang sibuk atau tidak terjangkau. Coba lagi beberapa saat."
-        ) from exc
+    last_exc: Exception | None = None
+    for model_name in _candidate_models():
+        try:
+            response = client.models.generate_content(
+                model=model_name,
+                contents=prompt,
+            )
+            return (response.text or "").strip(), model_name
+        except GeminiDisabledError:
+            raise
+        except Exception as exc:
+            last_exc = exc
+            code = getattr(exc, "code", None)
+            logger.warning("Gemini text call failed (%s, model=%s, code=%s)", type(exc).__name__, model_name, code)
+            # Only fail over to fallback model on temporary server/rate-limit/model-unavailable errors.
+            if code not in (429, 500, 503, 504, 404, None):
+                break
+    raise GeminiTemporaryError(
+        "Asisten AI sedang sibuk atau tidak terjangkau. Coba lagi beberapa saat."
+    ) from last_exc

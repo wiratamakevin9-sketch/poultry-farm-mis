@@ -67,9 +67,30 @@ export default function AssistantPage() {
   const chronological = [...history].reverse()
   const hasConversation = chronological.length > 0 || pendingQuestion !== null
 
+  function scrollChatToBottom() {
+    if (typeof window === 'undefined') return
+    const run = () => {
+      const target = Math.max(
+        document.documentElement.scrollHeight,
+        document.body.scrollHeight,
+      )
+      if (typeof window.scrollTo === 'function') {
+        window.scrollTo({ top: target, behavior: 'smooth' })
+      }
+      if (typeof threadEndRef.current?.scrollIntoView === 'function') {
+        threadEndRef.current.scrollIntoView({ behavior: 'smooth', block: 'end' })
+      }
+    }
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => requestAnimationFrame(run))
+    } else {
+      run()
+    }
+  }
+
   useEffect(() => {
-    if (hasConversation && typeof threadEndRef.current?.scrollIntoView === 'function') {
-      threadEndRef.current.scrollIntoView({ behavior: 'smooth', block: 'end' })
+    if (hasConversation) {
+      scrollChatToBottom()
     }
   }, [history.length, pendingQuestion, hasConversation])
 
@@ -148,7 +169,7 @@ export default function AssistantPage() {
   )
 
   const composer = (
-    <form className="chat-composer glass-surface" onSubmit={onSubmit}>
+    <form className="chat-composer" onSubmit={onSubmit}>
       <label htmlFor="assistant-q" className="sr-only">
         Tulis pertanyaan tentang data peternakan
       </label>
