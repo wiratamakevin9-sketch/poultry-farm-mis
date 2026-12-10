@@ -17,6 +17,7 @@ import Layout from './components/Layout'
 import { Skeleton, type NavItem } from './components/ui'
 import LoginPage from './pages/LoginPage'
 import RegisterPage from './pages/RegisterPage'
+import TestDataPage from './pages/TestDataPage'
 import AssistantPage from './pages/owner/AssistantPage'
 import FarmSettingsPage from './pages/owner/FarmSettingsPage'
 import HousesPage from './pages/owner/HousesPage'
@@ -118,6 +119,7 @@ function OwnerApp({ user }: { user: SessionUser }) {
         <Route path="/pemilik/peternakan" element={<FarmSettingsPage />} />
         <Route path="/pemilik/kandang" element={<HousesPage />} />
         <Route path="/pemilik/pengguna" element={<UsersPage />} />
+        <Route path="/pemilik/testing-data" element={<TestDataPage backTo="/pemilik/lainnya" />} />
         <Route path="*" element={<Navigate to="/pemilik/dashboard" replace />} />
       </Routes>
     </Layout>

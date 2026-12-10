@@ -255,4 +255,5 @@ def pull(db: DbSession, user: CurrentUser, since: int = Query(default=0, ge=0)) 
         alerts=farm_alerts_serialized(db, user.farm_id, limit=50),
         server_today=today,
         eggs_per_tray=eggs_per_tray,
+        data_epoch=farm.data_epoch if farm else 0,
     )

@@ -36,6 +36,7 @@ interface PullResponse {
   conflicts: Conflict[]
   server_today: string
   eggs_per_tray: number
+  data_epoch?: number
   observations: ServerObservation[]
   vaccinations: Omit<LocalVaccination, 'confirm_status' | 'confirmed_at' | 'confirm_note'>[]
   treatments_today: TodayTreatment[]
@@ -332,11 +333,60 @@ async function mergeBiosecurity(db: FarmDb, server: BiosecurityActivity[]) {
   }
 }
 
+/** Clear all local cached operational farm data (used when farm test data is reset/reseeded). */
+export async function resetLocalFarmCache(db: FarmDb): Promise<void> {
+  const allTables = [
+    db.records,
+    db.outbox,
+    db.conflicts,
+    db.photos,
+    db.observations,
+    db.vaccinations,
+    db.biosecurity,
+    db.alerts,
+    db.notebookUploads,
+    db.voiceNotes,
+    db.meta,
+  ]
+  await db.transaction('rw', allTables, async () => {
+    await db.records.clear()
+    await db.outbox.clear()
+    await db.conflicts.clear()
+    await db.photos.clear()
+    await db.observations.clear()
+    await db.vaccinations.clear()
+    await db.biosecurity.clear()
+    await db.alerts.clear()
+    await db.notebookUploads.clear()
+    await db.voiceNotes.clear()
+    await setMeta(db, 'cursor', 0)
+    await setMeta(db, 'treatments_today', [])
+    await setMeta(db, 'feed_batches', [])
+    await setMeta(db, 'weather', [])
+    await setMeta(db, 'anomaly_model', null)
+  })
+}
+
 /** Get everything that changed on the server since the last pull. */
 export async function pull(db: FarmDb): Promise<void> {
   let cursor = await getMeta(db, 'cursor', 0)
+  let localEpoch = await getMeta<number | null>(db, 'data_epoch', null)
+  let restartedForEpoch = false
   for (;;) {
     const page = await api<PullResponse>(`/sync/pull?since=${cursor}`)
+    if (
+      !restartedForEpoch &&
+      page.data_epoch !== undefined &&
+      localEpoch !== null &&
+      page.data_epoch !== localEpoch
+    ) {
+      await resetLocalFarmCache(db)
+      await setMeta(db, 'data_epoch', page.data_epoch)
+      localEpoch = page.data_epoch
+      cursor = 0
+      restartedForEpoch = true
+      continue
+    }
     const tables = [
       db.records,
       db.outbox,
@@ -379,6 +429,10 @@ export async function pull(db: FarmDb): Promise<void> {
       await setMeta(db, 'treatments_today', page.treatments_today ?? [])
       await setMeta(db, 'feed_batches', page.feed_batches ?? [])
       await setMeta(db, 'weather', page.weather ?? [])
+      if (page.data_epoch !== undefined) {
+        await setMeta(db, 'data_epoch', page.data_epoch)
+        localEpoch = page.data_epoch
+      }
       if (page.anomaly_model !== undefined) {
         await setMeta(db, 'anomaly_model', page.anomaly_model)
       }

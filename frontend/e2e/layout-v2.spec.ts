@@ -189,6 +189,7 @@ test.describe('Redesign V2 responsive layout & accessibility suite', () => {
       '/pemilik/kandang',
       '/pemilik/pengguna',
       '/pemilik/konflik',
+      '/pemilik/testing-data',
       ...(ids.obsId ? [`/pemilik/kesehatan/${ids.obsId}`] : []),
       ...(ids.alertId ? [`/pemilik/kesehatan/peringatan/${ids.alertId}`] : []),
     ]
@@ -225,6 +226,7 @@ test.describe('Redesign V2 responsive layout & accessibility suite', () => {
       '/buku',
       '/suara',
       '/konflik',
+      '/testing-data',
     ]
 
     for (const route of workerRoutes) {

@@ -143,6 +143,8 @@ class Farm(TimestampMixin, Base):
     timezone: Mapped[str] = mapped_column(
         String(50), default="Asia/Makassar", server_default="Asia/Makassar"
     )
+    # Incremented when farm test data is reset/reseeded so worker IndexedDB caches reset cleanly.
+    data_epoch: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
 
 
 class User(TimestampMixin, Base):

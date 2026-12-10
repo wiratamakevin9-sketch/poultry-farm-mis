@@ -282,6 +282,7 @@ class PullResponse(BaseModel):
     alerts: list[dict] = Field(default_factory=list)
     server_today: date
     eggs_per_tray: int
+    data_epoch: int = 0
 
 
 class RecordValues(BaseModel):

@@ -3,6 +3,7 @@ import {
   Building2,
   Calendar,
   ChevronRight,
+  FlaskConical,
   Settings,
   ShieldCheck,
   ShoppingBag,
@@ -60,6 +61,12 @@ const ITEMS = [
     title: 'Konflik data',
     text: 'Data bentrok yang sudah lewat batas waktu pekerja',
     icon: <AlertTriangle size={24} aria-hidden />,
+  },
+  {
+    to: '/pemilik/testing-data',
+    title: 'Data testing',
+    text: 'Tambah data dummy atau reset semua data operasional (pemilik & pekerja)',
+    icon: <FlaskConical size={24} aria-hidden />,
   },
 ]
 

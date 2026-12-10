@@ -4,6 +4,7 @@ import {
   BookOpen,
   ChevronRight,
   ClipboardEdit,
+  FlaskConical,
   HeartPulse,
   Mic,
   ShieldCheck,
@@ -98,6 +99,12 @@ export default function WorkerHome() {
               <Mic size={24} aria-hidden />
             </span>
             <span>Catatan suara</span>
+          </Link>
+          <Link className="action-tile" to="/testing-data">
+            <span className="action-tile__icon">
+              <FlaskConical size={24} aria-hidden />
+            </span>
+            <span>Data testing</span>
           </Link>
           {sync.conflicts > 0 && (
             <Link className="action-tile" to="/konflik">

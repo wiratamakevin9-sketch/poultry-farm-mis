@@ -1,4 +1,4 @@
-import { BookOpen, ClipboardEdit, HeartPulse, Home, Mic, ShieldCheck } from 'lucide-react'
+import { BookOpen, ClipboardEdit, FlaskConical, HeartPulse, Home, Mic, ShieldCheck } from 'lucide-react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useMemo } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
@@ -6,9 +6,11 @@ import type { SessionUser } from '../../auth/storage'
 import Layout from '../../components/Layout'
 import SyncStatus from '../../components/SyncStatus'
 import { type NavItem } from '../../components/ui'
-import { getDb } from '../../db/db'
+import { getDb, setMeta } from '../../db/db'
 import { farmDate } from '../../lib/farmDate'
+import { resetLocalFarmCache } from '../../sync/engine'
 import { WorkerProvider, useWorker } from '../../sync/WorkerContext'
+import TestDataPage from '../TestDataPage'
 import BiosecurityPage from './BiosecurityPage'
 import ConflictsPage from './ConflictsPage'
 import HealthForm from './HealthForm'
@@ -50,7 +52,14 @@ function WorkerShell() {
     { to: '/biosekuriti', label: 'Biosekuriti', icon: <ShieldCheck size={20} aria-hidden /> },
     { to: '/buku', label: 'Foto buku', icon: <BookOpen size={20} aria-hidden /> },
     { to: '/suara', label: 'Catatan suara', icon: <Mic size={20} aria-hidden /> },
+    { to: '/testing-data', label: 'Data testing', icon: <FlaskConical size={20} aria-hidden /> },
   ]
+
+  async function refreshWorkerAfterTestData(dataEpoch: number) {
+    await resetLocalFarmCache(db)
+    await setMeta(db, 'data_epoch', dataEpoch)
+    await sync.sync()
+  }
 
   return (
     <Layout
@@ -70,6 +79,10 @@ function WorkerShell() {
         <Route path="/biosekuriti" element={<BiosecurityPage />} />
         <Route path="/buku" element={<NotebookPhotoPage />} />
         <Route path="/suara" element={<VoiceNotePage />} />
+        <Route
+          path="/testing-data"
+          element={<TestDataPage backTo="/" onAfterChange={refreshWorkerAfterTestData} />}
+        />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </Layout>

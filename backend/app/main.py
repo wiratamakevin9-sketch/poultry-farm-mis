@@ -19,6 +19,7 @@ from app.routers import (
     sales,
     stock,
     sync,
+    test_data,
     treatments,
     users,
     vaccinations,
@@ -55,6 +56,7 @@ app.include_router(notebook.router)
 app.include_router(voice.router)
 app.include_router(anomaly.router)
 app.include_router(assistant.router)
+app.include_router(test_data.router)
 
 
 @app.get("/api/health")
