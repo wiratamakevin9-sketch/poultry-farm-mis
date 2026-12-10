@@ -1,32 +1,24 @@
-import { FileText, MessageSquare, Send, Sparkles, WifiOff } from 'lucide-react'
-import { useEffect, useState, type FormEvent } from 'react'
+import { ArrowUp, FileText, Loader2, Sparkles, WifiOff } from 'lucide-react'
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../../api/client'
 import {
   Badge,
   Banner,
   Button,
-  Card,
-  EmptyState,
   GlassCard,
   PageHeader,
   StickyPanel,
 } from '../../components/ui'
 import { DISCLAIMER_ID } from '../../lib/diseaseRanker'
 import { formatDateTime } from '../../lib/format'
-
-interface Citation {
-  kind: 'RECORD' | 'ALERT'
-  id: string
-  label: string
-  link: string
-}
+import { FormattedAssistantText, type CitationRef } from '../../lib/formatMarkdown'
 
 interface AssistantEntry {
   id: string
   question: string
   answer: string
-  citations: Citation[]
+  citations: CitationRef[]
   model: string
   latency_ms: number
   created_at: string
@@ -39,14 +31,16 @@ const SAMPLE_QUESTIONS = [
   'Apakah ada peringatan produksi atau masa henti obat yang aktif?',
 ]
 
-/** UC11: Owner-only online farm assistant with chat left + sticky "Sumber data" panel right. */
+/** UC11: Owner-only online farm assistant — conversational Gemini-style chat + sticky "Sumber data". */
 export default function AssistantPage() {
   const [online, setOnline] = useState(() => navigator.onLine)
   const [geminiEnabled, setGeminiEnabled] = useState<boolean | null>(null)
   const [question, setQuestion] = useState('')
   const [history, setHistory] = useState<AssistantEntry[]>([])
+  const [pendingQuestion, setPendingQuestion] = useState<string | null>(null)
   const [asking, setAsking] = useState(false)
   const [error, setError] = useState('')
+  const threadEndRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
     const on = () => setOnline(true)
@@ -69,21 +63,34 @@ export default function AssistantPage() {
       .catch(() => {})
   }, [online])
 
+  // Chronological order: oldest at top, newest at bottom (like Gemini / ChatGPT)
+  const chronological = [...history].reverse()
+  const hasConversation = chronological.length > 0 || pendingQuestion !== null
+
+  useEffect(() => {
+    if (hasConversation && typeof threadEndRef.current?.scrollIntoView === 'function') {
+      threadEndRef.current.scrollIntoView({ behavior: 'smooth', block: 'end' })
+    }
+  }, [history.length, pendingQuestion, hasConversation])
+
   async function ask(text: string) {
     const q = text.trim()
-    if (!q || !online) return
+    if (!q || !online || asking) return
     setError('')
     setAsking(true)
+    setPendingQuestion(q)
+    setQuestion('')
     try {
       const res = await api<AssistantEntry>('/assistant/ask', {
         method: 'POST',
         body: JSON.stringify({ question: q }),
       })
       setHistory((prev) => [res, ...prev])
-      setQuestion('')
     } catch (err) {
       setError((err as Error).message)
+      setQuestion(q)
     } finally {
+      setPendingQuestion(null)
       setAsking(false)
     }
   }
@@ -91,6 +98,15 @@ export default function AssistantPage() {
   function onSubmit(e: FormEvent) {
     e.preventDefault()
     ask(question)
+  }
+
+  function onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault()
+      if (online && !asking && question.trim().length >= 2) {
+        ask(question)
+      }
+    }
   }
 
   // Unique recent citations across conversation for the sticky "Sumber data" right panel
@@ -131,6 +147,41 @@ export default function AssistantPage() {
     </GlassCard>
   )
 
+  const composer = (
+    <form className="chat-composer glass-surface" onSubmit={onSubmit}>
+      <label htmlFor="assistant-q" className="sr-only">
+        Tulis pertanyaan tentang data peternakan
+      </label>
+      <textarea
+        id="assistant-q"
+        className="chat-composer__input"
+        rows={1}
+        maxLength={1000}
+        value={question}
+        disabled={!online || asking}
+        onChange={(e) => setQuestion(e.target.value)}
+        onKeyDown={onKeyDown}
+        placeholder="Tanya tentang produksi telur, pakan, cuaca, atau peringatan…"
+      />
+      <div className="chat-composer__actions">
+        <span className="chat-composer__hint">Tekan Enter untuk kirim</span>
+        <Button
+          type="submit"
+          icon={
+            asking ? (
+              <Loader2 size={18} className="spin" aria-hidden />
+            ) : (
+              <ArrowUp size={18} aria-hidden />
+            )
+          }
+          disabled={!online || asking || question.trim().length < 2}
+        >
+          {asking ? 'Memproses…' : 'Tanya asisten'}
+        </Button>
+      </div>
+    </form>
+  )
+
   return (
     <div className="stack">
       <PageHeader
@@ -159,88 +210,124 @@ export default function AssistantPage() {
       {error && <Banner tone="error">{error}</Banner>}
 
       <StickyPanel aside={sourcesPanel}>
-        <GlassCard stack>
-          <form className="stack-sm" onSubmit={onSubmit}>
-            <label htmlFor="assistant-q">
-              <span>Tulis pertanyaan tentang data peternakan</span>
-              <textarea
-                id="assistant-q"
-                rows={3}
-                maxLength={1000}
-                value={question}
-                disabled={!online || asking}
-                onChange={(e) => setQuestion(e.target.value)}
-                placeholder="Contoh: Kandang mana yang HDP-nya turun minggu ini?"
-              />
-            </label>
-            <Button
-              type="submit"
-              size="lg"
-              fullWidth
-              icon={<Send size={20} aria-hidden />}
-              disabled={!online || asking || question.trim().length < 2}
-            >
-              {asking ? 'Memproses jawaban…' : 'Tanya asisten'}
-            </Button>
-          </form>
+        <div className="chat-shell">
+          {!hasConversation ? (
+            <section className="chat-welcome" aria-label="Mulai percakapan">
+              <div className="chat-welcome__emblem" aria-hidden>
+                <Sparkles size={30} />
+              </div>
+              <h2 className="chat-welcome__title">Sebaiknya kita mulai dari mana?</h2>
+              <p className="muted chat-welcome__subtitle">
+                Tanyakan kondisi kandang, tren produksi telur, sisa pakan, atau peringatan terbaru
+                berdasarkan data peternakan Anda.
+              </p>
 
-          <div className="stack-sm">
-            <span className="muted">Contoh pertanyaan cepat:</span>
-            <div className="chip-row">
-              {SAMPLE_QUESTIONS.map((sample) => (
-                <button
-                  key={sample}
-                  type="button"
-                  className="filter-chip"
-                  style={{ whiteSpace: 'normal', textAlign: 'left', maxWidth: '100%' }}
-                  disabled={!online || asking}
-                  onClick={() => ask(sample)}
-                >
-                  {sample}
-                </button>
-              ))}
-            </div>
-          </div>
-        </GlassCard>
+              <div className="chat-welcome__composer">{composer}</div>
 
-        <section className="stack-sm" aria-labelledby="assistant-history-heading">
-          <h2 id="assistant-history-heading">Riwayat tanya jawab</h2>
-          {history.length === 0 ? (
-            <EmptyState
-              icon={<Sparkles size={28} aria-hidden />}
-              title="Belum ada percakapan"
-              description="Ajukan pertanyaan tentang produksi telur, pakan, cuaca, biosekuriti, atau peringatan kandang."
-            />
+              <div className="chat-suggestions" aria-label="Contoh pertanyaan cepat">
+                {SAMPLE_QUESTIONS.map((sample) => (
+                  <button
+                    key={sample}
+                    type="button"
+                    className="filter-chip chat-suggestion-chip"
+                    disabled={!online || asking}
+                    onClick={() => ask(sample)}
+                  >
+                    {sample}
+                  </button>
+                ))}
+              </div>
+            </section>
           ) : (
-            history.map((item) => (
-              <Card key={item.id} stack>
-                <div className="row-between">
-                  <strong>
-                    <MessageSquare
-                      size={16}
-                      aria-hidden
-                      style={{ verticalAlign: 'text-bottom', marginRight: 6 }}
-                    />
-                    {item.question}
-                  </strong>
-                  <span className="muted" style={{ fontSize: 'var(--font-size-xs)' }}>
-                    {formatDateTime(item.created_at)}
-                  </span>
-                </div>
-                <div style={{ whiteSpace: 'pre-wrap' }}>{item.answer}</div>
-                {item.citations.length > 0 && (
-                  <div className="chip-row">
-                    {item.citations.map((c) => (
-                      <Badge key={`${c.kind}-${c.id}`} tone={c.kind === 'ALERT' ? 'warn' : 'info'}>
-                        {c.label}
-                      </Badge>
-                    ))}
-                  </div>
+            <>
+              <section className="chat-thread" aria-label="Percakapan asisten peternakan">
+                {chronological.map((item) => (
+                  <article key={item.id} className="chat-turn">
+                    {/* User message bubble (right-aligned) */}
+                    <div className="chat-msg chat-msg--user">
+                      <div className="chat-bubble chat-bubble--user">
+                        <div>{item.question}</div>
+                        <div className="chat-bubble__time">
+                          {formatDateTime(item.created_at)}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Assistant message (open, airy editorial layout on the left) */}
+                    <div className="chat-msg chat-msg--ai">
+                      <div className="chat-ai-avatar" aria-hidden>
+                        <Sparkles size={18} />
+                      </div>
+                      <div className="chat-ai-body">
+                        <div className="chat-ai-meta">
+                          <strong>Asisten Peternakan</strong>
+                          <span className="muted">{formatDateTime(item.created_at)}</span>
+                        </div>
+                        <FormattedAssistantText
+                          text={item.answer}
+                          citations={item.citations}
+                        />
+                        {item.citations.length > 0 && (
+                          <div className="chat-ai-sources">
+                            {item.citations.map((c) => (
+                              <Badge
+                                key={`${c.kind}-${c.id}`}
+                                tone={c.kind === 'ALERT' ? 'warn' : 'info'}
+                              >
+                                {c.label}
+                              </Badge>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </article>
+                ))}
+
+                {pendingQuestion && (
+                  <article className="chat-turn" aria-live="polite">
+                    <div className="chat-msg chat-msg--user">
+                      <div className="chat-bubble chat-bubble--user">{pendingQuestion}</div>
+                    </div>
+                    <div className="chat-msg chat-msg--ai">
+                      <div className="chat-ai-avatar" aria-hidden>
+                        <Sparkles size={18} />
+                      </div>
+                      <div className="chat-ai-body">
+                        <div className="chat-ai-meta">
+                          <strong>Asisten Peternakan</strong>
+                        </div>
+                        <div className="chat-thinking">
+                          <Loader2 size={18} className="spin" aria-hidden />
+                          <span>Sedang membaca data peternakan Anda…</span>
+                        </div>
+                      </div>
+                    </div>
+                  </article>
                 )}
-              </Card>
-            ))
+
+                <div ref={threadEndRef} />
+              </section>
+
+              <div className="chat-dock">
+                <div className="chat-dock__chips" aria-label="Pertanyaan cepat">
+                  {SAMPLE_QUESTIONS.map((sample) => (
+                    <button
+                      key={sample}
+                      type="button"
+                      className="filter-chip chat-suggestion-chip"
+                      disabled={!online || asking}
+                      onClick={() => ask(sample)}
+                    >
+                      {sample}
+                    </button>
+                  ))}
+                </div>
+                {composer}
+              </div>
+            </>
           )}
-        </section>
+        </div>
       </StickyPanel>
     </div>
   )
