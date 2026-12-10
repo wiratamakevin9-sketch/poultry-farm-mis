@@ -1,8 +1,9 @@
 FROM node:22-alpine
-WORKDIR /app
-COPY package.json package-lock.json ./
+WORKDIR /repo/frontend
+COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
-COPY . .
+COPY frontend/ ./
+COPY backend/ml/*.json /repo/backend/ml/
 # Production build so the service worker (offline mode) works like on a phone.
 RUN npm run build
 EXPOSE 5173

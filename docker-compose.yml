@@ -34,7 +34,9 @@ services:
         condition: service_healthy
 
   frontend:
-    build: ./frontend
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
     environment:
       VITE_API_PROXY: http://backend:8000
     ports:
