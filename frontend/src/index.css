@@ -1,4 +1,4 @@
-@import './styles/tokens.css';
+@import "./styles/tokens.css";
 
 /* ==========================================================================
    Redesign V2 Global Base, Glass Surfaces, Responsive AppShell & Components
@@ -51,7 +51,7 @@ body {
 
 /* Static soft ambient green blobs behind glass surfaces (zero animation) */
 body::before {
-  content: '';
+  content: "";
   position: fixed;
   inset: 0;
   z-index: 0;
@@ -132,7 +132,7 @@ a {
 }
 
 .eyebrow::before {
-  content: '';
+  content: "";
   width: 7px;
   height: 7px;
   border-radius: var(--radius-pill);
@@ -265,7 +265,9 @@ a {
   font-size: 16px;
   font-weight: 600;
   color: var(--ink);
-  transition: background var(--dur-fast) var(--ease-calm), color var(--dur-fast) var(--ease-calm);
+  transition:
+    background var(--dur-fast) var(--ease-calm),
+    color var(--dur-fast) var(--ease-calm);
   white-space: nowrap;
 }
 
@@ -368,7 +370,6 @@ a {
   top: 0;
   z-index: 30;
   padding: var(--shell-inset) var(--shell-inset) var(--space-2);
-  background: var(--bg-canvas);
 }
 
 .topbar {
@@ -442,7 +443,9 @@ a {
   gap: var(--space-2);
   cursor: pointer;
   white-space: nowrap;
-  transition: background var(--dur-fast) var(--ease-calm), border-color var(--dur-fast) var(--ease-calm);
+  transition:
+    background var(--dur-fast) var(--ease-calm),
+    border-color var(--dur-fast) var(--ease-calm);
 }
 
 .topbar__menu-btn:hover {
@@ -507,7 +510,9 @@ a {
   font-size: 12px;
   font-weight: 700;
   position: relative;
-  transition: background var(--dur-fast) var(--ease-calm), color var(--dur-fast) var(--ease-calm);
+  transition:
+    background var(--dur-fast) var(--ease-calm),
+    color var(--dur-fast) var(--ease-calm);
 }
 
 .bottomnav__item span {
@@ -611,25 +616,51 @@ a {
   .grid-12 {
     grid-template-columns: repeat(12, minmax(0, 1fr));
   }
-  .md-span-6 { grid-column: span 6; }
-  .md-span-12 { grid-column: span 12; }
+  .md-span-6 {
+    grid-column: span 6;
+  }
+  .md-span-12 {
+    grid-column: span 12;
+  }
 }
 
 @media (min-width: 1024px) {
-  .lg-span-4 { grid-column: span 4; }
-  .lg-span-5 { grid-column: span 5; }
-  .lg-span-6 { grid-column: span 6; }
-  .lg-span-7 { grid-column: span 7; }
-  .lg-span-8 { grid-column: span 8; }
-  .lg-span-12 { grid-column: span 12; }
+  .lg-span-4 {
+    grid-column: span 4;
+  }
+  .lg-span-5 {
+    grid-column: span 5;
+  }
+  .lg-span-6 {
+    grid-column: span 6;
+  }
+  .lg-span-7 {
+    grid-column: span 7;
+  }
+  .lg-span-8 {
+    grid-column: span 8;
+  }
+  .lg-span-12 {
+    grid-column: span 12;
+  }
 }
 
 @media (min-width: 1280px) {
-  .xl-span-3 { grid-column: span 3; }
-  .xl-span-4 { grid-column: span 4; }
-  .xl-span-6 { grid-column: span 6; }
-  .xl-span-8 { grid-column: span 8; }
-  .xl-span-9 { grid-column: span 9; }
+  .xl-span-3 {
+    grid-column: span 3;
+  }
+  .xl-span-4 {
+    grid-column: span 4;
+  }
+  .xl-span-6 {
+    grid-column: span 6;
+  }
+  .xl-span-8 {
+    grid-column: span 8;
+  }
+  .xl-span-9 {
+    grid-column: span 9;
+  }
 }
 
 /* Workspace with Sticky Right Panel (Reference A: main left, sticky summary right) */
@@ -947,7 +978,10 @@ input.visually-hidden {
   gap: 6px;
   white-space: nowrap;
   cursor: pointer;
-  transition: background var(--dur-fast) var(--ease-calm), color var(--dur-fast) var(--ease-calm), border-color var(--dur-fast) var(--ease-calm);
+  transition:
+    background var(--dur-fast) var(--ease-calm),
+    color var(--dur-fast) var(--ease-calm),
+    border-color var(--dur-fast) var(--ease-calm);
 }
 
 @media (min-width: 768px) {
@@ -992,7 +1026,10 @@ button,
   cursor: pointer;
   white-space: nowrap;
   max-width: 100%;
-  transition: background var(--dur-fast) var(--ease-calm), border-color var(--dur-fast) var(--ease-calm), transform var(--dur-fast) var(--ease-calm);
+  transition:
+    background var(--dur-fast) var(--ease-calm),
+    border-color var(--dur-fast) var(--ease-calm),
+    transform var(--dur-fast) var(--ease-calm);
 }
 
 button:hover:not(:disabled),
@@ -1196,7 +1233,7 @@ label {
   min-width: 0;
 }
 
-input:not([type='checkbox']):not([type='radio']),
+input:not([type="checkbox"]):not([type="radio"]),
 select,
 textarea {
   width: 100%;
@@ -1208,10 +1245,12 @@ textarea {
   background: #ffffff;
   border: 1.5px solid var(--border-strong);
   border-radius: var(--radius-control);
-  transition: border-color var(--dur-fast) var(--ease-calm), box-shadow var(--dur-fast) var(--ease-calm);
+  transition:
+    border-color var(--dur-fast) var(--ease-calm),
+    box-shadow var(--dur-fast) var(--ease-calm);
 }
 
-input:not([type='checkbox']):not([type='radio']):focus,
+input:not([type="checkbox"]):not([type="radio"]):focus,
 select:focus,
 textarea:focus {
   outline: none;
@@ -1219,14 +1258,14 @@ textarea:focus {
   box-shadow: 0 0 0 4px rgba(21, 128, 61, 0.16);
 }
 
-.filter-bar__search input:not([type='checkbox']):not([type='radio']) {
+.filter-bar__search input:not([type="checkbox"]):not([type="radio"]) {
   padding-left: 48px;
   border-radius: var(--radius-pill);
 }
 
-input[aria-invalid='true'],
-select[aria-invalid='true'],
-textarea[aria-invalid='true'] {
+input[aria-invalid="true"],
+select[aria-invalid="true"],
+textarea[aria-invalid="true"] {
   border-color: var(--danger-ink);
 }
 
@@ -1321,7 +1360,7 @@ textarea[aria-invalid='true'] {
   cursor: pointer;
 }
 
-.check input[type='checkbox'] {
+.check input[type="checkbox"] {
   width: 24px;
   height: 24px;
   accent-color: var(--green-700);
@@ -1382,16 +1421,16 @@ fieldset legend {
   color: inherit;
 }
 
-.segmented button[aria-pressed='true'],
+.segmented button[aria-pressed="true"],
 .subtabs a.active,
 .subtabs button.active,
-.subtabs button[aria-pressed='true'] {
+.subtabs button[aria-pressed="true"] {
   background: var(--green-800);
   color: #ffffff;
   box-shadow: 0 2px 10px rgba(21, 128, 61, 0.22);
 }
 
-.segmented button[aria-pressed='true'] small {
+.segmented button[aria-pressed="true"] small {
   color: #ffffff;
   opacity: 1;
 }
@@ -1486,7 +1525,10 @@ fieldset legend {
   text-align: left;
   white-space: normal;
   box-shadow: var(--shadow-card);
-  transition: transform var(--dur-fast) var(--ease-calm), border-color var(--dur-fast) var(--ease-calm), background var(--dur-fast) var(--ease-calm);
+  transition:
+    transform var(--dur-fast) var(--ease-calm),
+    border-color var(--dur-fast) var(--ease-calm),
+    background var(--dur-fast) var(--ease-calm);
 }
 
 .action-tile:hover:not(:disabled) {
@@ -1526,7 +1568,9 @@ fieldset legend {
   text-align: left;
   white-space: normal;
   box-shadow: var(--shadow-card);
-  transition: border-color var(--dur-fast) var(--ease-calm), background var(--dur-fast) var(--ease-calm);
+  transition:
+    border-color var(--dur-fast) var(--ease-calm),
+    background var(--dur-fast) var(--ease-calm);
 }
 
 .house-button:hover:not(:disabled) {
@@ -1923,7 +1967,12 @@ th.num {
 .skeleton__line {
   height: 22px;
   border-radius: var(--radius-pill);
-  background: linear-gradient(90deg, var(--green-50) 25%, var(--green-100) 50%, var(--green-50) 75%);
+  background: linear-gradient(
+    90deg,
+    var(--green-50) 25%,
+    var(--green-100) 50%,
+    var(--green-50) 75%
+  );
   background-size: 200% 100%;
 }
 
@@ -2246,12 +2295,16 @@ th.num {
   background: #ffffff;
   border: 1.5px solid var(--border-strong);
   box-shadow: 0 6px 24px rgba(20, 83, 45, 0.08);
-  transition: border-color var(--dur-fast) var(--ease-calm), box-shadow var(--dur-fast) var(--ease-calm);
+  transition:
+    border-color var(--dur-fast) var(--ease-calm),
+    box-shadow var(--dur-fast) var(--ease-calm);
 }
 
 .chat-composer:focus-within {
   border-color: var(--green-700);
-  box-shadow: 0 8px 32px rgba(21, 128, 61, 0.14), 0 0 0 4px rgba(21, 128, 61, 0.12);
+  box-shadow:
+    0 8px 32px rgba(21, 128, 61, 0.14),
+    0 0 0 4px rgba(21, 128, 61, 0.12);
 }
 
 .chat-composer textarea.chat-composer__input {
